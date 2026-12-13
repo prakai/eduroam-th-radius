@@ -10,31 +10,31 @@ eduroam เริ่มต้นขึ้นในปี 2546 จากการ
 
 สำหรับในประเทศไทย สำนักงานบริหารเทคโนโลยีสารสนเทศเพื่อพัฒนาการศึกษา (UniNet) จะทำหน้าที่เป็นผู้ดำเนินการหลักของประเทศไทย (National Roaming Operator for Thailand: NRO) เป็นผู้รับผิดชอบการให้บริการ eduroam สำหรับประเทศไทย และเป็นผู้กำหนดนโยบายการใช้งานระดับประเทศ
 
-คู่มือฉบับนี้เป็นขั้นตอนการติตดั้งแม่ข่าย freeradius สำหรับสถาบันสมาชิกในประเทศไทย เพื่อเชื่อมเข้าต่อบริการเข้ากับ eduroam ประเทศไทย และให้บริการตรวจสอบบัญชีผู้ใช้ของสถาบันที่เชื่อมต่อเข้ากับบริการ eduroam
+คู่มือฉบับนี้เป็นขั้นตอนการติดตั้งแม่ข่าย freeradius สำหรับสถาบันสมาชิกในประเทศไทย เพื่อเชื่อมเข้าต่อบริการเข้ากับ eduroam ประเทศไทย และให้บริการตรวจสอบบัญชีผู้ใช้ของสถาบันที่เชื่อมต่อเข้ากับบริการ eduroam
 
 ขั้นตอนการติดตั้ง จะประกอบด้วย 3 ขั้นตอนหลัก กับ 1 ขั้นตอนเสริม ประกอบด้วย
 
-การติดตั้งและทดสอบพื้นฐาน
-เป็นขั้นตอนหลักที่จะทำให้ RADIUS Server ทำงานได้ด้วยตัวเอง ใช้บัญชีผู้ใช้ที่มีอยู่ในไฟล์ของโปรแกรม
+1. การติดตั้งและทดสอบพื้นฐาน
+   เป็นขั้นตอนหลักที่จะทำให้ RADIUS Server ทำงานได้ด้วยตัวเอง ใช้บัญชีผู้ใช้ที่มีอยู่ในไฟล์ของโปรแกรม
 
-การติดตั้งใช้งานร่วมกับ eduroam-TH
+2. การติดตั้งใช้งานร่วมกับ eduroam-TH
 
-เป็นขั้นตอนหลักที่จะทำให้ RADIUS Server ของสถาบันเชื่อมต่อบริการเข้ากับ RADIUS Server ของ eduroam-TH หรือ NRO และบริการเป็นส่วนหนึ่งของเครือข่าย eduroam
+   เป็นขั้นตอนหลักที่จะทำให้ RADIUS Server ของสถาบันเชื่อมต่อบริการเข้ากับ RADIUS Server ของ eduroam-TH หรือ NRO และบริการเป็นส่วนหนึ่งของเครือข่าย eduroam
 
-การเชื่อมต่อกับเครื่องให้บริการย่อย (Sub-Realm) ของสถาบัน
+3. การเชื่อมต่อกับเครื่องให้บริการย่อย (Sub-Realm) ของสถาบัน
 
-เป็นขั้นตอนเสริมกรณีที่สถาบันมีการบริหารบัญชีแยกเป็นบริการย่อย หรือ Sub-Realm
+   เป็นขั้นตอนเสริมกรณีที่สถาบันมีการบริหารบัญชีแยกเป็นบริการย่อย หรือ Sub-Realm
 
-การเลือกใช้ฐานข้อมูลบัญชีผู้ใช้จากระบบภายนอก
-เป็นขั้นตอนหลักที่จะทำให้ RADIUS Server ของสถาบันตรวจสอบบัญชีผู้ใช้ภายในสถาบันได้ โดยบัญชีผู้ใช้ที่ RADIUS Server ใช้ในการตรวจสอบนั้นมาจากฐานข้อมูลบัญชีผู้ใช้ที่อยู่ภายนอกโปรแกรม RADIUS Server ในคู่มือฉบับนี้มีขั้นตอนแนะนำสำหรับใช้ฐานข้อมูลบัญชีผู้ใช้ภายนอกจำนวน 4 ทางเลือก
+4. การเลือกใช้ฐานข้อมูลบัญชีผู้ใช้จากระบบภายนอก
+   เป็นขั้นตอนหลักที่จะทำให้ RADIUS Server ของสถาบันตรวจสอบบัญชีผู้ใช้ภายในสถาบันได้ โดยบัญชีผู้ใช้ที่ RADIUS Server ใช้ในการตรวจสอบนั้นมาจากฐานข้อมูลบัญชีผู้ใช้ที่อยู่ภายนอกโปรแกรม RADIUS Server ในคู่มือฉบับนี้มีขั้นตอนแนะนำสำหรับใช้ฐานข้อมูลบัญชีผู้ใช้ภายนอกจำนวน 4 ทางเลือก
 
-การติดตั้งโดยมี LDAP Server เป็นฐานข้อมูลบัญชีผู้ใช้
+   - การติดตั้งโดยมี LDAP Server เป็นฐานข้อมูลบัญชีผู้ใช้
 
-การติดตั้งโดยมี MySQL เป็นฐานข้อมูลบัญชีผู้ใช้
+   - การติดตั้งโดยมี MySQL เป็นฐานข้อมูลบัญชีผู้ใช้
 
-การติดตั้งโดยมี Microsoft NPS (Network Policy Service) เป็นบริการตรวจสอบบัญชีผู้ใช้
+   - การติดตั้งโดยมี Microsoft NPS (Network Policy Service) เป็นบริการตรวจสอบบัญชีผู้ใช้
 
-วิธีการติดตั้ง เป็นการแนะนำคำสั่งในการดำเนินการอย่างเป็นลำดับ พร้อมตัวอย่างคำสั่งที่ตรงกับสภาพแวดล้อมของ เครื่องมากที่สุด เช่sน การติดตั้งแพคเกจ การแก้ไขไฟล์ การทดสอบการทำงาน เป็นต้น โดยคุณสมบัติของโปรแกรม เกือบทั้งหมด เป็นการนำไฟล์สำเร็จรูปที่ผ่านการปรับรูปแบบเพื่อไม่ให้ซ้ำกับไฟล์คุณสมบัติเดิมของโปรแกรม นำมาติดตั้ง ดำเนินการแก้ไขเนื้อหาในไฟล์ให้เหมาะสม และใช้งาน
+วิธีการติดตั้ง เป็นการแนะนำคำสั่งในการดำเนินการอย่างเป็นลำดับ พร้อมตัวอย่างคำสั่งที่ตรงกับสภาพแวดล้อมของ เครื่องมากที่สุด เช่น การติดตั้งแพคเกจ การแก้ไขไฟล์ การทดสอบการทำงาน เป็นต้น โดยคุณสมบัติของโปรแกรม เกือบทั้งหมด เป็นการนำไฟล์สำเร็จรูปที่ผ่านการปรับรูปแบบเพื่อไม่ให้ซ้ำกับไฟล์คุณสมบัติเดิมของโปรแกรม นำมาติดตั้ง ดำเนินการแก้ไขเนื้อหาในไฟล์ให้เหมาะสม และใช้งาน
 
 เพื่อให้การติดตั้งมีความถูกต้องและสามารถทำงานได้อย่างไม่มีข้อผิดพลาด จำเป็นต้องดำเนินการตามลำดับขั้นโดย ละเอียด ยกเว้นการเลือกใช้ฐานข้อมูลบัญชีผู้ใช้ที่สามารถเลือกได้อย่างใดอย่างหนึ่ง
 
@@ -52,12 +52,8 @@ eduroam เริ่มต้นขึ้นในปี 2546 จากการ
 
 คำสั่งและไฟล์จะอ้างอิงตามระบบปฏิบัติการและโปรแกรม freeradius จึงควรเลือกใช้คำสั่งอย่างถูกต้อง ดังนี้
 
-```
-Debian 13.8 (trixie)
-cat /etc/os-release
-freeradius 3.2.7
-freeradius -v
-```
+- Debian 13.8 (trixie) ตรวจด้วย `cat /etc/os-release`
+- freeradius 3.2.7 ตรวจด้วย `freeradius -v`
 
 ### โครงสร้างเครือข่ายประกอบการติดตั้ง
 
@@ -202,32 +198,31 @@ tar vxfz $VER-freeradius-3-debian-eduroam.tar.gz
 
 รายการไฟล์คุณสมบัติสำเร็จรูปมีดังนี้
 
-```
-การคัดกรองบัญชีผู้ใช้หรือ realm ที่ไม่ถูกต้อง
-eduroam-realm-checks.conf
-eduroam-mon-checks.conf
-ประกาศไซต์หรือการบริการของ freeradius สำหรับ eduroam แบบ Main realm หรือ Sub-realm sites-available/eduroam-main
-sites-available/eduroam-sub
-sites-available/eduroam-inner-tunnel
-sites-available/eduroam-status
-การเชื่อมต่อกับ radius เครื่องอื่น เช่น NRO, Main realm หรือ Sub-realm
-proxy-eduroam-main.conf
-proxy-eduroam-sub.conf
-clients-eduroam-main.conf
-clients-eduroam-sub.conf
-คุณสมบัติโมดูล EAP
-mods-available/eap-eduroam
-บัญชีผู้ใช้แบบไฟล์
-mods-available/files-eduroam
-mods-config/files-eduroam/accounting
-mods-config/files-eduroam/pre-proxy
-mods-config/files-eduroam/authorize
-บัญชีผู้ใช้จาก LDAP server
-mods-available/ldap-eduroam
-บัญชีผู้ใช้จาก MySQL server
-mods-available/sql-eduroam
-mods-config/sql/main/mysql/queries-eduroam.conf
-```
+- การคัดกรองบัญชีผู้ใช้หรือ realm ที่ไม่ถูกต้อง
+   - `eduroam-realm-checks.conf`
+   - `eduroam-mon-checks.conf`
+- ประกาศไซต์หรือการบริการของ freeradius สำหรับ eduroam แบบ Main realm หรือ Sub-realm
+   - `sites-available/eduroam-main`
+   - `sites-available/eduroam-sub`
+   - `sites-available/eduroam-inner-tunnel`
+   - `sites-available/eduroam-status`
+- การเชื่อมต่อกับ radius เครื่องอื่น เช่น NRO, Main realm หรือ Sub-realm
+   - `proxy-eduroam-main.conf`
+   - `proxy-eduroam-sub.conf`
+   - `clients-eduroam-main.conf`
+   - `clients-eduroam-sub.conf`
+- คุณสมบัติโมดูล EAP
+   - `mods-available/eap-eduroam`
+- บัญชีผู้ใช้แบบไฟล์
+   - `mods-available/files-eduroam`
+   - `mods-config/files-eduroam/accounting`
+   - `mods-config/files-eduroam/pre-proxy`
+   - `mods-config/files-eduroam/authorize`
+- บัญชีผู้ใช้จาก LDAP server
+   - `mods-available/ldap-eduroam`
+- บัญชีผู้ใช้จาก MySQL server
+   - `mods-available/sql-eduroam`
+   - `mods-config/sql/main/mysql/queries-eduroam.conf`
 
 ### แก้ไขไฟล์ radiusd.conf
 
@@ -753,23 +748,23 @@ nro2 ไม่ตอบถือเป็นข้อสังเกต ไม�
 
 รายการที่ตัวตรวจตรวจให้ มีดังนี้
 
-ลบบัญชีทดสอบ eduroam (และบัญชีทดสอบอื่น) ออกจาก mods-config/files-eduroam/authorize
+- ลบบัญชีทดสอบ eduroam (และบัญชีทดสอบอื่น) ออกจาก mods-config/files-eduroam/authorize
 
-เปลี่ยน secret ของ client localhost ใน clients.conf จาก testing123 หรือปิดไว้ถ้าไม่ใช้
+- เปลี่ยน secret ของ client localhost ใน clients.conf จาก testing123 หรือปิดไว้ถ้าไม่ใช้
 
-secret กับ NRO และ Sub-realm เป็นค่าที่ได้รับจริง ไม่ใช่ XXXXXXXXXXXXXXXX
+- secret กับ NRO และ Sub-realm เป็นค่าที่ได้รับจริง ไม่ใช่ XXXXXXXXXXXXXXXX
 
-secret ของ status server ไม่ใช่ CHANGE-ME-STATUS-SECRET
+- secret ของ status server ไม่ใช่ CHANGE-ME-STATUS-SECRET
 
-รหัสกุญแจใบรับรองไม่ใช่ whatever และตรงกันระหว่าง certs/server.cnf กับ mods-available/eap-eduroam
+- รหัสกุญแจใบรับรองไม่ใช่ whatever และตรงกันระหว่าง certs/server.cnf กับ mods-available/eap-eduroam
 
-Operator-Name เป็น 1<realm ของสถาบัน>
+- Operator-Name เป็น 1<realm ของสถาบัน>
 
-freeradius -XC ผ่าน แล้วจึง systemctl enable --now freeradius
+- freeradius -XC ผ่าน แล้วจึง systemctl enable --now freeradius
 
-ไฟร์วอลล์เปิด UDP 1812/1813 เฉพาะ NRO, Sub-realm และ WLC/AP ของสถาบัน
+- ไฟร์วอลล์เปิด UDP 1812/1813 เฉพาะ NRO, Sub-realm และ WLC/AP ของสถาบัน
 
-ทดสอบด้วย rad_eap_test ผ่าน NRO ตามนัดกับ UniNet
+- ทดสอบด้วย rad_eap_test ผ่าน NRO ตามนัดกับ UniNet
 
 ## 3) การเชื่อมต่อกับเครื่องให้บริการย่อย (Sub-Realm) ของสถาบัน
 
@@ -1448,59 +1443,59 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 
 ในคู่มือนี้จะแนะนำการกำหนดคุณสมบัติโดยมี Microsoft Active Directory อยู่แล้ว จึงเหลือขั้นตอนการดำเนินการ 2 ส่วน และ 1 ส่วนเสริม ประกอบด้วย
 
-การติดตั้งและกำหนดคุณสมบัติของโปรแกรม Microsoft NPS (6.1 - 6.3)
+1. การติดตั้งและกำหนดคุณสมบัติของโปรแกรม Microsoft NPS (6.1 - 6.3)
 
-(เสริม) เพิ่ม Realm ให้ Active Directory (6.4 - 6.6)
+2. (เสริม) เพิ่ม Realm ให้ Active Directory (6.4 - 6.6)
 
-การกำหนดคุณสมบัติโปรแกรม freeradius (6.7 - 6.11)
+3. การกำหนดคุณสมบัติโปรแกรม freeradius (6.7 - 6.11)
 
 ### เพิ่มบริการ Microsoft Network Policy and Access Service ใน Microsoft Windows Server
 
-ที่โปรแกรม **Server Manager** คลิกรายการ **Dashboard** ที่รายการด้านซ้าย
+- ที่โปรแกรม **Server Manager** คลิกรายการ **Dashboard** ที่รายการด้านซ้าย
 
-ที่เมนูด้านบนขวา คลิกเมนู **Manage** >> **Add Roles and Features**
+- ที่เมนูด้านบนขวา คลิกเมนู **Manage** >> **Add Roles and Features**
 
 ![ภาพประกอบ](images/fig-01.png)
 
-ที่หน้าต่าง Before you begin คลิกปุ่ม **Next**
+- ที่หน้าต่าง Before you begin คลิกปุ่ม **Next**
 
-ที่หน้าต่าง Select installation type เลือก Role-based and feature-based installation และคลิกปุ่ม **Next**
+- ที่หน้าต่าง Select installation type เลือก Role-based and feature-based installation และคลิกปุ่ม **Next**
 
-ที่หน้าต่าง Select destination server เลือก **Select a server from the server pool** เลือกเซิร์ฟเวอร์จากรายการ และคลิกปุ่ม **Next**
+- ที่หน้าต่าง Select destination server เลือก **Select a server from the server pool** เลือกเซิร์ฟเวอร์จากรายการ และคลิกปุ่ม **Next**
 
-ที่หน้าต่าง Select server roles ในรายการ Role เลือก **Network Policy and Access Service**
+- ที่หน้าต่าง Select server roles ในรายการ Role เลือก **Network Policy and Access Service**
 
 ![ภาพประกอบ](images/fig-02.png)
 
-ที่หน้าต่าง Add features that are required for Network Policy and Access Service? คลิกปุ่ม **Add Features**
+- ที่หน้าต่าง Add features that are required for Network Policy and Access Service? คลิกปุ่ม **Add Features**
 
 ![ภาพประกอบ](images/fig-03.png)
 
-ที่หน้าต่าง Select server roles ในรายการ Role คลิกปุ่ม **Next**
+- ที่หน้าต่าง Select server roles ในรายการ Role คลิกปุ่ม **Next**
 
 ![ภาพประกอบ](images/fig-04.png)
 
-ที่หน้าต่าง Features คลิกปุ่ม **Next**
+- ที่หน้าต่าง Features คลิกปุ่ม **Next**
 
 ![ภาพประกอบ](images/fig-05.png)
 
-ที่หน้าต่าง Network Policy and Access Service คลิกปุ่ม **Next**
+- ที่หน้าต่าง Network Policy and Access Service คลิกปุ่ม **Next**
 
 ![ภาพประกอบ](images/fig-06.png)
 
-ที่หน้าต่าง Confirm installation selection คลิกปุ่ม Install
+- ที่หน้าต่าง Confirm installation selection คลิกปุ่ม Install
 
 ![ภาพประกอบ](images/fig-07.png)
 
-หลังจากดำเนินการติดตั้งบริการแล้วเสร็จ ที่หน้าต่าง Installation progress คลิกปุ่ม **Close**
+- หลังจากดำเนินการติดตั้งบริการแล้วเสร็จ ที่หน้าต่าง Installation progress คลิกปุ่ม **Close**
 
 ![ภาพประกอบ](images/fig-08.png)
 
-### สร้้าง Self-signed Certificate
+### สร้าง Self-signed Certificate
 
-เปิดโปรแกรม **Windows PowerShell**
+- เปิดโปรแกรม **Windows PowerShell**
 
-สร้าง Self-signed Certificate ด้วยคำสั่ง (ในบรรทัดเดียว)
+- สร้าง Self-signed Certificate ด้วยคำสั่ง (ในบรรทัดเดียว)
 
 ```
 PS C:\> New-SelfSignedCertificate -DnsName eduroam.uxx.ac.th -CertStoreLocation cert:\LocalMachine\My -NotAfter (Get-Date).AddYears(10)
@@ -1508,69 +1503,69 @@ PS C:\> New-SelfSignedCertificate -DnsName eduroam.uxx.ac.th -CertStoreLocation 
 
 ### กำหนดคุณสมบัติ Microsoft Network Policy Service
 
-ที่โปรแกรม **Server Manager** ที่เมนูด้านบนขวา คลิกเมนู **Tools** >> **Network Policy Service**
+- ที่โปรแกรม **Server Manager** ที่เมนูด้านบนขวา คลิกเมนู **Tools** >> **Network Policy Service**
 
-ที่โปรแกรม Network Policy Service คลิกปุ่มด้านขวามของเมาส์ที่รายการด้านซ้าย รายการ **NPS (Local)** แล้วเลือกเมนู **Register serv****er in Active Directory** และยอมรับหรือดำเนินการต่อไปจนแล้วเสร็จ
+- ที่โปรแกรม Network Policy Service คลิกปุ่มด้านขวามของเมาส์ที่รายการด้านซ้าย รายการ **NPS (Local)** แล้วเลือกเมนู **Register serv****er in Active Directory** และยอมรับหรือดำเนินการต่อไปจนแล้วเสร็จ
 
 ![ภาพประกอบ](images/fig-09.png)
 
-ที่โปรแกรม Network Policy Service เลือกรายการกลางหน้าจอ รายการ **RADIUS server for 802.1X Wireless or Wired Connections** และคลิกลิงค์ **Configure 802.1X**
+- ที่โปรแกรม Network Policy Service เลือกรายการกลางหน้าจอ รายการ **RADIUS server for 802.1X Wireless or Wired Connections** และคลิกลิงค์ **Configure 802.1X**
 
 ![ภาพประกอบ](images/fig-10.png)
 
-ที่หน้าต่าง Select 802.1X Connections Type เลือก **Secure Wireless Connections** และคลิกปุ่ม **Next**
+- ที่หน้าต่าง Select 802.1X Connections Type เลือก **Secure Wireless Connections** และคลิกปุ่ม **Next**
 
 ![ภาพประกอบ](images/fig-11.png)
 
-ที่หน้าต่าง Specify 802.1X Switches คลิกปุ่ม **Add...**
+- ที่หน้าต่าง Specify 802.1X Switches คลิกปุ่ม **Add...**
 
 ![ภาพประกอบ](images/fig-12.png)
 
-ที่หน้าต่าง New RADIUS Client ให้กรอกรายละเอียดของ RADIUS Server ของ eduroam และข้อกำหนดของการสื่อสาร แล้วคลิกปุ่ม **Next** โดยรายละเอียดประกอบด้วย
- - Friendly name: **eduroam-Radius**
- - Address (IP or DNS): **192.168.1.1**
- - **(0) Manual**
- - Shared secret/Confirm shared secret: **XXXXXXXXXXXXXXXX** (X จำนวน 16 ตัว)
+- ที่หน้าต่าง New RADIUS Client ให้กรอกรายละเอียดของ RADIUS Server ของ eduroam และข้อกำหนดของการสื่อสาร แล้วคลิกปุ่ม **Next** โดยรายละเอียดประกอบด้วย
+   - Friendly name: **eduroam-Radius**
+   - Address (IP or DNS): **192.168.1.1**
+   - **(0) Manual**
+   - Shared secret/Confirm shared secret: **XXXXXXXXXXXXXXXX** (X จำนวน 16 ตัว)
 
 ![ภาพประกอบ](images/fig-13.png)
 
-ที่หน้าต่าง Specify 802.1X Switches คลิกปุ่ม **Next**
+- ที่หน้าต่าง Specify 802.1X Switches คลิกปุ่ม **Next**
 
 ![ภาพประกอบ](images/fig-14.png)
 
-ที่หน้าต่าง Configure and Authentication Method เลือกรายการ Type (): เป็น **Microsoft: Protected EAP (PEAP)** และคลิกปุ่ม **Configure...**
+- ที่หน้าต่าง Configure and Authentication Method เลือกรายการ Type (): เป็น **Microsoft: Protected EAP (PEAP)** และคลิกปุ่ม **Configure...**
 
 ![ภาพประกอบ](images/fig-15.png)
 
-ที่หน้าต่าง Edit Protected EAP Properties เลือก Certificate issued to: **eduroam.uxx.ac.th** และคลิกปุ่ม **OK**
+- ที่หน้าต่าง Edit Protected EAP Properties เลือก Certificate issued to: **eduroam.uxx.ac.th** และคลิกปุ่ม **OK**
 
 ![ภาพประกอบ](images/fig-16.png)
 
-ที่หน้าต่าง Configure and Authentication Method คลิกปุ่ม Next
+- ที่หน้าต่าง Configure and Authentication Method คลิกปุ่ม Next
 
 ![ภาพประกอบ](images/fig-15.png)
 
-ที่หน้าต่าง Specify User Groups คลิกปุ่ม **Next**
+- ที่หน้าต่าง Specify User Groups คลิกปุ่ม **Next**
 
 ![ภาพประกอบ](images/fig-17.png)
 
-ที่หน้าต่าง Configure Traffic Controls คลิกปุ่ม **Next**
+- ที่หน้าต่าง Configure Traffic Controls คลิกปุ่ม **Next**
 
 ![ภาพประกอบ](images/fig-18.png)
 
-ที่หน้าต่าง Completing New IEEE 802.1X Secure Wired and Wireless Connections and RADIUS clients คลิกปุ่ม **F****inish**
+- ที่หน้าต่าง Completing New IEEE 802.1X Secure Wired and Wireless Connections and RADIUS clients คลิกปุ่ม **F****inish**
 
 ![ภาพประกอบ](images/fig-19.png)
 
-ผลกำหนดคุณสมบัติเกี่ยวกับ RADIUS server for 802.1X Wireless or Wired Connections ส่วนของ **RADIUS Client** ชื่อ **eduroam-Radius** อยู่ในรายการ **RADIUS Clients and Servers** >> **RADIUS Clients** สามารถปรับแต่งได้
+- ผลกำหนดคุณสมบัติเกี่ยวกับ RADIUS server for 802.1X Wireless or Wired Connections ส่วนของ **RADIUS Client** ชื่อ **eduroam-Radius** อยู่ในรายการ **RADIUS Clients and Servers** >> **RADIUS Clients** สามารถปรับแต่งได้
 
 ![ภาพประกอบ](images/fig-20.png)
 
-ผลกำหนดคุณสมบัติเกี่ยวกับ RADIUS server for 802.1X Wireless or Wired Connections ส่วนของ **Connection Request Policies** ชื่อ **Secure Wireless Connections** อยู่ในรายการ **Policies >> Connection Request Policies** สามารถปรับแต่งได้
+- ผลกำหนดคุณสมบัติเกี่ยวกับ RADIUS server for 802.1X Wireless or Wired Connections ส่วนของ **Connection Request Policies** ชื่อ **Secure Wireless Connections** อยู่ในรายการ **Policies >> Connection Request Policies** สามารถปรับแต่งได้
 
 ![ภาพประกอบ](images/fig-21.png)
 
-ผลกำหนดคุณสมบัติเกี่ยวกับ RADIUS server for 802.1X Wireless or Wired Connections ส่วนของ **Network Policies** ชื่อ **Secure Wireless Connections** อยู่ในรายการ **Policies >> Network Policies** สามารถปรับแต่งได้
+- ผลกำหนดคุณสมบัติเกี่ยวกับ RADIUS server for 802.1X Wireless or Wired Connections ส่วนของ **Network Policies** ชื่อ **Secure Wireless Connections** อยู่ในรายการ **Policies >> Network Policies** สามารถปรับแต่งได้
 
 ![ภาพประกอบ](images/fig-22.png)
 
@@ -1578,13 +1573,13 @@ PS C:\> New-SelfSignedCertificate -DnsName eduroam.uxx.ac.th -CertStoreLocation 
 
 กรณีที่มีการประกาศ Active Directory โดยมี Realm หรือชื่อในโครงสร้าง (Forest) ไม่ตรงกับการใช้งานของ eduroam จำเป็นต้องทำให้ Active Directory มี Realm ตรง หรือใช้วิธีการเพิ่ม Realm เข้าไปในโครงสร้างเดิม
 
-ที่โปรแกรม **Server Manager** ที่เมนูด้านบนขวา คลิกเมนู **Tools** >> **Active Direct****ory Domains and Trusts**
+- ที่โปรแกรม **Server Manager** ที่เมนูด้านบนขวา คลิกเมนู **Tools** >> **Active Direct****ory Domains and Trusts**
 
-ที่โปรแกรม Active Directory Domains and Trusts คลิกปุ่มด้านขวามของเมาส์ที่รายการด้านซ้าย รายการ **Active Directory Domains and Trusts** แล้วเลือกเมนู **Properties**
+- ที่โปรแกรม Active Directory Domains and Trusts คลิกปุ่มด้านขวามของเมาส์ที่รายการด้านซ้าย รายการ **Active Directory Domains and Trusts** แล้วเลือกเมนู **Properties**
 
 ![ภาพประกอบ](images/fig-23.png)
 
-ที่หน้าต่าง Active Directory Domains and Trusts [ AD.XXX.DOMAIN.XXX ] เพิ่ม Realm ในช่อง **Alternative UPN suffixes**: **uxx.ac.th** แล้วคลิกปุ่ม **Add** และคลิกปุ่ม **OK** เพื่อสิ้นสุด
+- ที่หน้าต่าง Active Directory Domains and Trusts [ AD.XXX.DOMAIN.XXX ] เพิ่ม Realm ในช่อง **Alternative UPN suffixes**: **uxx.ac.th** แล้วคลิกปุ่ม **Add** และคลิกปุ่ม **OK** เพื่อสิ้นสุด
 
 ![ภาพประกอบ](images/fig-24.png)
 
@@ -1592,15 +1587,15 @@ PS C:\> New-SelfSignedCertificate -DnsName eduroam.uxx.ac.th -CertStoreLocation 
 
 โดยปกติบัญชีผู้ใช้ใน Active Directory จะมี Realm ตามชื่อในโครงสร้าง (Forest) เดิม แต่หากต้องการใช้เป็นบัญชีของ eduroam จำเป็นต้องแก้ไข Realm ของบัญชีผู้ใช้ด้วย โดยการเปลี่ยนจาก Realm เดิมไปเป็น Realm ใหม่
 
-ที่โปรแกรม **Server Manager** ที่เมนูด้านบนขวา คลิกเมนู **Tools** >> **Active Directory Users and Computers**
+- ที่โปรแกรม **Server Manager** ที่เมนูด้านบนขวา คลิกเมนู **Tools** >> **Active Directory Users and Computers**
 
-ที่โปรแกรม Active Directory Users and Computers คลิกรายการด้านซ้าย **Active Directory Users and Computers** >> **[XXX.DOMAIN.XXX]** >> **Users**
+- ที่โปรแกรม Active Directory Users and Computers คลิกรายการด้านซ้าย **Active Directory Users and Computers** >> **[XXX.DOMAIN.XXX]** >> **Users**
 
-ในรายการบัญชี ให้คลิกเมาส์ด้านขวาที่บัญชีที่ต้องการแก้ไขข้อมูล แล้วเลือกเมนู Properties
+- ในรายการบัญชี ให้คลิกเมาส์ด้านขวาที่บัญชีที่ต้องการแก้ไขข้อมูล แล้วเลือกเมนู Properties
 
 ![ภาพประกอบ](images/fig-25.png)
 
-ที่หน้าต่างคุณสมบัติของผู้ใช้ (User’s Properties) คลิกแท็บ **Account** แล้วเลือก Realm จากรายการหลังบัญชีผู้ใช้ เช่น **@uxx.ac.th** และคลิก **OK** เพื่อสิ้นสุด
+- ที่หน้าต่างคุณสมบัติของผู้ใช้ (User’s Properties) คลิกแท็บ **Account** แล้วเลือก Realm จากรายการหลังบัญชีผู้ใช้ เช่น **@uxx.ac.th** และคลิก **OK** เพื่อสิ้นสุด
 
 ![ภาพประกอบ](images/fig-26.png)
 
@@ -2436,8 +2431,8 @@ cd /etc/freeradius/3.0/tool
 
 ## อ้างอิง
 
--  	https://www.eduroam.us/node/89
+- https://www.eduroam.us/node/89
 
--  	http://freeradius.org/radiusd/man/unlang.html
+- http://freeradius.org/radiusd/man/unlang.html
 
 -

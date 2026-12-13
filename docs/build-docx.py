@@ -39,6 +39,9 @@ from docx.oxml import OxmlElement
 
 FONT_TH = "TH SarabunPSK"
 FONT_MONO = "Courier New"
+# จัดกระจายแบบไทย (w:jc val="thaiDistribute") ตามที่กำหนดสำหรับย่อหน้าเนื้อหา
+# เป็นการจัดชิดขอบทั้งสองข้างแบบที่ยืด/บีบระยะห่างอักขระไทยได้ บรรทัดสุดท้ายของย่อหน้ายังชิดซ้าย
+ALIGN_BODY = WD_ALIGN_PARAGRAPH.THAI_JUSTIFY
 SIZE_TH = Pt(16)
 SIZE_MONO = Pt(11)
 HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
@@ -76,10 +79,11 @@ def style_run(run, mono=False, bold=False):
 def add_para(doc, text, bold=False, mono=False, space_after=6, keep=False):
     p = doc.add_paragraph()
     pf = p.paragraph_format
-    pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    # บล็อกคำสั่งต้องชิดซ้ายเสมอ ห้ามจัดกระจาย เพราะจะยืดช่องว่างในคำสั่งจนคัดลอกไปใช้ผิด
+    pf.alignment = WD_ALIGN_PARAGRAPH.LEFT if mono else ALIGN_BODY
     pf.space_after = Pt(space_after)
     pf.space_before = Pt(0)
-    pf.line_spacing = 1.0 if mono else 1.25
+    pf.line_spacing = 1.0
     if keep:
         pf.keep_with_next = True
     if text:
@@ -87,13 +91,8 @@ def add_para(doc, text, bold=False, mono=False, space_after=6, keep=False):
         style_run(run, mono=mono, bold=bold)
     return p
 
-def add_inline(doc, md, space_after=6):
-    """ย่อหน้าเนื้อหา รองรับ **ตัวหนา** และ `โค้ด` ในบรรทัด"""
-    p = doc.add_paragraph()
-    pf = p.paragraph_format
-    pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    pf.space_after = Pt(space_after)
-    pf.line_spacing = 1.25
+def emit_runs(p, md):
+    """ใส่ข้อความลงย่อหน้า รองรับ **ตัวหนา** และ `โค้ด` ในบรรทัด"""
     for part in re.split(r"(\*\*[^*]+\*\*|`[^`]+`)", md):
         if not part:
             continue
@@ -104,6 +103,42 @@ def add_inline(doc, md, space_after=6):
         else:
             r = p.add_run(insert_zwsp(part)); style_run(r)
     return p
+
+def add_inline(doc, md, space_after=6):
+    p = doc.add_paragraph()
+    pf = p.paragraph_format
+    pf.alignment = ALIGN_BODY
+    pf.space_after = Pt(space_after)
+    pf.line_spacing = 1.0
+    return emit_runs(p, md)
+
+# ระยะเยื้องของรายการ ระดับ 1 และ 2  HANG คือระยะแขวนให้บรรทัดที่ตัดลงมาตรงกับข้อความ
+LIST_LEFT = {1: Cm(0.9), 2: Cm(1.75)}
+HANG = Cm(0.6)
+
+def add_list(doc, md, level=1, marker=None, space_after=4):
+    """รายการ ใช้เครื่องหมายเป็นข้อความพร้อมระยะแขวน ไม่ใช้เลขอัตโนมัติของ Word
+    เพราะเลขอัตโนมัติจะนับต่อเนื่องข้ามรายการคนละชุดในเอกสารเดียวกัน"""
+    p = doc.add_paragraph()
+    pf = p.paragraph_format
+    pf.alignment = ALIGN_BODY
+    pf.space_after = Pt(space_after)
+    pf.line_spacing = 1.0
+    pf.left_indent = LIST_LEFT[level]
+    pf.first_line_indent = -HANG
+    pf.tab_stops.add_tab_stop(LIST_LEFT[level])
+    style_run(p.add_run((marker or ("\u2022" if level == 1 else "\u2013")) + "\t"))
+    return emit_runs(p, md)
+
+def add_cont(doc, md, level=1, space_after=6):
+    """ย่อหน้าคำบรรยายที่อยู่ใต้รายการ ไม่มีเครื่องหมายนำ แต่เยื้องให้อยู่ในระดับเดียวกัน"""
+    p = doc.add_paragraph()
+    pf = p.paragraph_format
+    pf.alignment = ALIGN_BODY
+    pf.space_after = Pt(space_after)
+    pf.line_spacing = 1.0
+    pf.left_indent = LIST_LEFT[level]
+    return emit_runs(p, md)
 
 def shade(p, fill="F2F2F2"):
     pr = p._p.get_or_add_pPr()
@@ -122,6 +157,7 @@ for a in ("top", "bottom", "left", "right"):
 st = doc.styles["Normal"]
 st.font.name = FONT_TH
 st.font.size = SIZE_TH
+st.paragraph_format.line_spacing = 1.0
 set_lang(st.element.get_or_add_rPr())
 
 for lvl in (1, 2, 3):
@@ -140,7 +176,7 @@ for lvl in (1, 2, 3):
 
 FENCE = chr(96) * 3
 i = 0
-img_count = tbl_count = code_count = 0
+img_count = tbl_count = code_count = list_count = 0
 while i < len(lines):
     l = lines[i]
     st_l = l.strip()
@@ -190,6 +226,8 @@ while i < len(lines):
                 for ci in range(w):
                     txt = r[ci] if ci < len(r) else ""
                     cp = cells[ci].paragraphs[0]
+                    cp.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                    cp.paragraph_format.line_spacing = 1.0
                     cp.paragraph_format.space_after = Pt(2)
                     run = cp.add_run(insert_zwsp(txt.replace("**", "")))
                     style_run(run, bold=(ri == 0))
@@ -221,10 +259,26 @@ while i < len(lines):
         i += 1
         continue
 
+    m = re.match(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$", l)
+    if m:
+        lvl = 2 if len(m.group(1)) >= 2 else 1
+        mk = m.group(2)
+        add_list(doc, m.group(3).strip(), lvl,
+                 marker=(mk if mk[0].isdigit() else None))
+        list_count += 1
+        i += 1
+        continue
+
+    if re.match(r"^\s{2,}\S", l):
+        add_cont(doc, st_l, 1)
+        i += 1
+        continue
+
     add_inline(doc, st_l)
     i += 1
 
 doc.save(OUT)
 print("เขียน %s แล้ว" % OUT)
-print("  รูป %d  ตาราง %d  บล็อกคำสั่ง %d" % (img_count, tbl_count, code_count))
+print("  รูป %d  ตาราง %d  บล็อกคำสั่ง %d  รายการ %d"
+      % (img_count, tbl_count, code_count, list_count))
 print("  ขนาด %.1f MB" % (os.path.getsize(OUT) / 1048576))

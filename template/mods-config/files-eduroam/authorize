@@ -1,0 +1,17 @@
+#
+#       Please read the documentation file ../doc/processing_users_file,
+#       or 'man 5 users' (after installing the server) for more information.
+#
+#       information for each user.  Accounting requests are NOT processed
+#       through this file.  Instead, see 'acct_users', in this directory.
+#
+#       For a list of RADIUS attributes, and links to their definitions,
+#       see:
+#
+#       http://www.freeradius.org/rfc/attributes.html
+#
+
+# [SITE] ผู้ใช้ทดสอบ -- **ต้องลบออกก่อนเปิดใช้งานจริง**
+#        ตัวตรวจก่อนใช้งานจริงจะรายงานว่าไม่ผ่านถ้าบรรทัดนี้ยังอยู่
+eduroam        Cleartext-Password := "TESTING-PASSWORD"
+

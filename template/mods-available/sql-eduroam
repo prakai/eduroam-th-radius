@@ -1,0 +1,118 @@
+# -*- text -*-
+##
+## sql.conf -- SQL modules
+##
+##	$Id: 4a59483c35c77f573fb177919e19ba4434cc3da1 $
+
+######################################################################
+#
+#  Configuration for the SQL module
+#
+
+sql sql-eduroam {
+
+	driver = "rlm_sql_mysql"
+
+#	Driver specific options are:
+#	mysql {
+#		# If any of the files below are set, TLS encryption is enabled
+#		tls {
+#			ca_file = "/etc/ssl/certs/my_ca.crt"
+#			ca_path = "/etc/ssl/certs/"
+#			certificate_file = "/etc/ssl/certs/private/client.crt"
+#			private_key_file = "/etc/ssl/certs/private/client.key"
+#			cipher = "DHE-RSA-AES256-SHA:AES128-SHA"
+#		}
+#
+#		warnings = auto
+#	}
+
+	dialect = "mysql"
+
+	# Connection info:
+
+	server = "192.168.1.2"			# [SITE] ที่อยู่ฐานข้อมูล ใช้ "localhost" ถ้าอยู่เครื่องเดียวกัน
+#	port = 3306
+	login = "radius"			# [SITE]
+	# [SITE] ตั้งค่าใหม่ ห้ามใช้ค่าตัวอย่างนี้
+	password = "radpass"
+
+	# Database table configuration for everything
+	radius_db = "radius"			# [SITE]
+
+	acct_table1 = "radacct"
+	acct_table2 = "radacct"
+
+	# Allow for storing data after authentication
+	postauth_table = "radpostauth"
+
+	# Tables containing 'check' items
+	authcheck_table = "radcheck"
+	groupcheck_table = "radgroupcheck"
+
+	# Tables containing 'reply' items
+	authreply_table = "radreply"
+	groupreply_table = "radgroupreply"
+
+	# Table to keep group info
+	usergroup_table = "radusergroup"
+
+	# If set to 'yes' (default) we read the group tables unless Fall-Through = no in the reply table.
+	# If set to 'no' we do not read the group tables unless Fall-Through = yes in the reply table.
+#	read_groups = yes
+
+	# If set to 'yes' (default) we read profiles unless Fall-Through = no in the groupreply table.
+	# If set to 'no' we do not read profiles unless Fall-Through = yes in the groupreply table.
+#	read_profiles = yes
+
+	# Remove stale session if checkrad does not see a double login
+	delete_stale_sessions = yes
+
+	# Write SQL queries to a logfile.
+#	logfile = ${logdir}/sqllog.sql
+
+	#  Set the maximum query duration and connection timeout.
+#	query_timeout = 5
+
+	#  The connection pool.
+	#
+	#	sql1 {
+	#	    ...
+	#	    pool {
+	#	    	 ...
+	#	    }
+	#	}
+	#
+	#	# sql2 will use the connection pool from sql1
+	#	sql2 {
+	#	     ...
+	#	     pool = sql1
+	#	}
+
+	pool {
+		start = ${thread[pool].start_servers}
+
+		min = ${thread[pool].min_spare_servers}
+		max = ${thread[pool].max_servers}
+		spare = ${thread[pool].max_spare_servers}
+
+		uses = 0
+
+		retry_delay = 30
+
+		lifetime = 0
+
+		idle_timeout = 60
+	}
+
+#	read_clients = yes
+
+	client_table = "nas"
+
+#	group_attribute = "${.:instance}-SQL-Group"
+
+	group_attribute = "SQL-Group"
+
+	# Read database-specific queries
+	$INCLUDE ${modconfdir}/${.:name}/main/${dialect}/queries-eduroam.conf
+}

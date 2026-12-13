@@ -1,0 +1,184 @@
+# -*- text -*-
+##
+##  eap.conf -- Configuration for EAP types (PEAP, TTLS, etc.)
+##
+##	$Id: 0e8d5caef5ad09dfa6acb14c5d475bae55cf4b27 $
+
+eap eap-eduroam {
+
+	#  Invoke the default supported EAP type when
+	#  EAP-Identity response is received.
+	default_eap_type = peap
+
+	timer_expire     = 60
+	ignore_unknown_eap_types = no
+	cisco_accounting_username_bug = no
+
+	max_sessions = ${max_requests}
+
+	# Supported EAP-types
+
+	#
+	#  We do NOT recommend using EAP-MD5 authentication.
+	md5 {
+	}
+
+	#
+	# EAP-pwd -- secure password-based authentication
+#	pwd {
+#		group = 19
+#		server_id = theserver@example.com
+#		fragment_size = 1020
+#		virtual_server = "eduroam-inner-tunnel"
+#	}
+
+	#
+	# Cisco LEAP.
+	#leap {
+	#}
+
+	#
+	#  Generic Token Card.
+	gtc {
+		#challenge = "Password: "
+		auth_type = PAP
+	}
+
+	#
+	# Common TLS configuration for TLS-based EAP types
+	#
+	# [KEEP] ข้อควรระวังเมื่อ realm หนึ่งมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง
+	#
+	#  ทุกเครื่องของ realm เดียวกันต้องใช้ **ใบรับรองใบเดียวกัน** และกุญแจเดียวกัน
+	#  ห้ามรัน certs/bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน
+	#  ให้สร้างครั้งเดียวบนเครื่องแรก แล้วสำเนาไดเร็กทอรี่ certs ไปเครื่องที่เหลือ
+	#  พร้อมตั้ง private_key_password ให้เหมือนกัน
+	#
+	#  เหตุผล อุปกรณ์ของผู้ใช้จำใบรับรองและชื่อเซิร์ฟเวอร์ที่เคยยอมรับไว้
+	#  ถ้าสองเครื่องยื่นใบที่ต่างกัน ผู้ใช้จะถูกถามยืนยันใหม่หรือเชื่อมต่อไม่ได้
+	#  เมื่อคำขอสลับไปอีกเครื่อง และอาการจะโผล่เฉพาะผู้ใช้บางคนเป็นบางครั้ง
+	#  ซึ่งหาสาเหตุยากมาก
+	#
+	tls-config tls-common {
+
+		certdir = ${confdir}/certs
+		cadir = ${confdir}/certs
+		ca_path = ${cadir}
+
+		# [SITE] ต้องตรงกับ output_password ใน certs/server.cnf
+		private_key_password = CHANGE-ME-KEY-PASSWORD
+		private_key_file = ${certdir}/server.pem
+
+		certificate_file = ${certdir}/server.pem
+
+		ca_file = ${certdir}/ca.pem
+
+		#auto_chain = yes
+
+		#psk_identity = "test"
+		#psk_hexphrase = "036363823"
+
+		# openssl dhparam -out certs/dh 2048
+		#dh_file = ${certdir}/dh
+
+		#random_file = /dev/urandom
+
+		fragment_size = 1024
+		include_length = yes
+
+		check_crl = no
+		check_all_crl = no
+
+		#check_cert_issuer = "/C=GB/ST=Berkshire/L=Newbury/O=My Company Ltd"
+		#check_cert_cn = %{User-Name}
+		#
+		cipher_list = "DEFAULT"
+
+		#disable_tlsv1_2 = no
+
+		ecdh_curve = "prime256v1"
+
+		cache {
+			enable = yes
+			lifetime = 24 # hours
+			max_entries = 255
+			#name = "EAP module"
+			#persist_dir = "${logdir}/tlscache"
+		}
+
+		verify {
+			#skip_if_ocsp_ok = no
+			#tmpdir = /tmp/radiusd
+			#client = "/path/to/openssl verify -CApath ${..ca_path} %{TLS-Client-Cert-Filename}"
+		}
+
+		ocsp {
+			enable = no
+			override_cert_url = yes
+			url = "http://127.0.0.1/ocsp/"
+			# use_nonce = yes
+			# timeout = 0
+			# softfail = no
+		}
+	}
+
+	## EAP-TLS
+	tls {
+		tls = tls-common
+
+		#virtual_server = check-eap-tls
+	}
+
+
+	## EAP-TTLS
+	ttls {
+		tls = tls-common
+
+		default_eap_type = mschapv2
+
+		copy_request_to_tunnel = yes
+		use_tunneled_reply = yes
+
+		virtual_server = "eduroam-inner-tunnel"
+
+		#include_length = yes
+		#require_client_cert = yes
+	}
+
+
+	## EAP-PEAP
+	peap {
+		tls = tls-common
+
+		default_eap_type = mschapv2
+
+		copy_request_to_tunnel = yes
+		use_tunneled_reply = yes
+
+		#proxy_tunneled_request_as_eap = yes
+
+		virtual_server = "eduroam-inner-tunnel"
+
+		#soh = yes
+		#soh_virtual_server = "soh-server"
+
+		#require_client_cert = yes
+	}
+
+	#
+	#  This takes no configuration.
+	mschapv2 {
+		#send_error = no
+		#identity = "FreeRADIUS"
+	}
+
+	## EAP-FAST
+#	fast {
+#		tls = tls-common
+#		pac_lifetime = 604800
+#		authority_identity = "1234"
+#		pac_opaque_key = "0123456789abcdef0123456789ABCDEF"
+#		virtual_server = "eduroam-inner-tunnel"
+#	}
+
+}

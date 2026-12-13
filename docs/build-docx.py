@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""ประกอบ .docx จาก manual.md
+
+ใช้ insert_zwsp จาก skill thai-docx เพื่อแทรก Zero-Width Space ระหว่างคำไทย
+ซึ่งทำให้ Word ตัดบรรทัดได้ถูกที่และข้อความเต็มบรรทัด
+
+ส่วนที่เพิ่มจากตัวช่วยของ skill คือ บล็อกคำสั่งแบบ monospace, รูปภาพ, ตาราง
+และการตั้งภาษาตรวจคำสะกดเป็น th-TH ทั้งเอกสาร
+"""
+import os, re, sys
+
+from pythainlp.tokenize import word_tokenize
+
+ZWSP = "\u200b"
+_THAI = re.compile(r"[\u0e00-\u0e7f]+")
+
+
+def insert_zwsp(text):
+    """แทรก Zero-Width Space ระหว่างคำไทย เฉพาะช่วงที่เป็นอักษรไทย
+
+    ภาษาไทยไม่มีช่องว่างระหว่างคำ Word จึงไม่รู้ว่าตัดบรรทัดตรงไหนได้
+    ถ้าไม่แทรก ข้อความจะตัดบรรทัดเร็วเกินไปและเหลือที่ว่างด้านขวามาก
+    ZWSP มองไม่เห็นและไม่กินความกว้าง แต่บอก Word ว่าตรงนี้ตัดบรรทัดได้
+
+    อังกฤษ ตัวเลข และ URL ไม่ถูกแตะ เพราะ Word ตัดที่ช่องว่างได้อยู่แล้ว
+    """
+    def repl(m):
+        return ZWSP.join(word_tokenize(m.group(0), engine="newmm"))
+    return _THAI.sub(repl, text)
+
+import docx
+from docx import Document
+from docx.shared import Pt, Cm, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.section import WD_SECTION
+from docx.oxml.ns import qn
+from docx.oxml import OxmlElement
+
+FONT_TH = "TH SarabunPSK"
+FONT_MONO = "Courier New"
+SIZE_TH = Pt(16)
+SIZE_MONO = Pt(11)
+HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
+VERSION = "2026-12-13"
+OUT = "eduroam-setup-workshop-debian-main-%s.docx" % VERSION
+
+def set_lang(el, val="th-TH"):
+    """ตั้งภาษาตรวจคำสะกดบน rPr เพื่อไม่ให้ Word ขีดเส้นแดงใต้คำไทย"""
+    lang = el.find(qn("w:lang"))
+    if lang is None:
+        lang = OxmlElement("w:lang")
+        el.append(lang)
+    lang.set(qn("w:val"), "en-US")
+    lang.set(qn("w:bidi"), val)
+    lang.set(qn("w:eastAsia"), val)
+
+def style_run(run, mono=False, bold=False):
+    f = run.font
+    f.name = FONT_MONO if mono else FONT_TH
+    f.size = SIZE_MONO if mono else SIZE_TH
+    f.bold = bold
+    rpr = run._element.get_or_add_rPr()
+    for tag in ("w:rFonts",):
+        e = rpr.find(qn(tag))
+        if e is None:
+            e = OxmlElement(tag); rpr.insert(0, e)
+        for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+            e.set(qn(a), FONT_MONO if mono else FONT_TH)
+    szcs = rpr.find(qn("w:szCs"))
+    if szcs is None:
+        szcs = OxmlElement("w:szCs"); rpr.append(szcs)
+    szcs.set(qn("w:val"), str(int((SIZE_MONO if mono else SIZE_TH).pt * 2)))
+    set_lang(rpr)
+
+def add_para(doc, text, bold=False, mono=False, space_after=6, keep=False):
+    p = doc.add_paragraph()
+    pf = p.paragraph_format
+    pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    pf.space_after = Pt(space_after)
+    pf.space_before = Pt(0)
+    pf.line_spacing = 1.0 if mono else 1.25
+    if keep:
+        pf.keep_with_next = True
+    if text:
+        run = p.add_run(text if mono else insert_zwsp(text))
+        style_run(run, mono=mono, bold=bold)
+    return p
+
+def add_inline(doc, md, space_after=6):
+    """ย่อหน้าเนื้อหา รองรับ **ตัวหนา** และ `โค้ด` ในบรรทัด"""
+    p = doc.add_paragraph()
+    pf = p.paragraph_format
+    pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    pf.space_after = Pt(space_after)
+    pf.line_spacing = 1.25
+    for part in re.split(r"(\*\*[^*]+\*\*|`[^`]+`)", md):
+        if not part:
+            continue
+        if part.startswith("**") and part.endswith("**"):
+            r = p.add_run(insert_zwsp(part[2:-2])); style_run(r, bold=True)
+        elif part.startswith("`") and part.endswith("`"):
+            r = p.add_run(part[1:-1]); style_run(r, mono=True)
+        else:
+            r = p.add_run(insert_zwsp(part)); style_run(r)
+    return p
+
+def shade(p, fill="F2F2F2"):
+    pr = p._p.get_or_add_pPr()
+    sh = OxmlElement("w:shd")
+    sh.set(qn("w:val"), "clear"); sh.set(qn("w:fill"), fill)
+    pr.append(sh)
+
+lines = open("manual.md", encoding="utf-8").read().split("\n")
+doc = Document()
+
+sec = doc.sections[0]
+sec.page_width, sec.page_height = Cm(21.0), Cm(29.7)
+for a in ("top", "bottom", "left", "right"):
+    setattr(sec, a + "_margin", Cm(2.0))
+
+st = doc.styles["Normal"]
+st.font.name = FONT_TH
+st.font.size = SIZE_TH
+set_lang(st.element.get_or_add_rPr())
+
+for lvl in (1, 2, 3):
+    hs = doc.styles["Heading %d" % lvl]
+    hs.font.name = FONT_TH
+    hs.font.size = HEAD_SIZE[lvl]
+    hs.font.bold = True
+    hs.font.color.rgb = RGBColor(0, 0, 0)
+    rpr = hs.element.get_or_add_rPr()
+    rf = rpr.find(qn("w:rFonts"))
+    if rf is None:
+        rf = OxmlElement("w:rFonts"); rpr.insert(0, rf)
+    for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        rf.set(qn(attr), FONT_TH)
+    set_lang(rpr)
+
+FENCE = chr(96) * 3
+i = 0
+img_count = tbl_count = code_count = 0
+while i < len(lines):
+    l = lines[i]
+    st_l = l.strip()
+
+    if st_l == FENCE:
+        i += 1
+        buf = []
+        while i < len(lines) and lines[i].strip() != FENCE:
+            buf.append(lines[i].rstrip())
+            i += 1
+        i += 1
+        code_count += 1
+        for n, cl in enumerate(buf):
+            p = add_para(doc, cl if cl else " ", mono=True,
+                         space_after=(6 if n == len(buf) - 1 else 0))
+            shade(p)
+        continue
+
+    m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)\s*$", st_l)
+    if m:
+        path = m.group(2)
+        if os.path.exists(path):
+            p = doc.add_paragraph()
+            p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p.paragraph_format.space_after = Pt(8)
+            try:
+                p.add_run().add_picture(path, width=Cm(15.5))
+                img_count += 1
+            except Exception as exc:
+                print("  ใส่รูปไม่ได้ %s: %s" % (path, exc))
+        i += 1
+        continue
+
+    if st_l.startswith("|") and i + 1 < len(lines) and re.match(r"^\|[\s\-|]+\|$", lines[i+1].strip()):
+        rows = []
+        while i < len(lines) and lines[i].strip().startswith("|"):
+            r = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+            if not re.match(r"^[\s\-|]+$", "".join(r)):
+                rows.append(r)
+            i += 1
+        if rows:
+            w = max(len(r) for r in rows)
+            t = doc.add_table(rows=0, cols=w)
+            t.style = "Table Grid"
+            for ri, r in enumerate(rows):
+                cells = t.add_row().cells
+                for ci in range(w):
+                    txt = r[ci] if ci < len(r) else ""
+                    cp = cells[ci].paragraphs[0]
+                    cp.paragraph_format.space_after = Pt(2)
+                    run = cp.add_run(insert_zwsp(txt.replace("**", "")))
+                    style_run(run, bold=(ri == 0))
+            tbl_count += 1
+            add_para(doc, "", space_after=4)
+        continue
+
+    if st_l.startswith("#"):
+        lvl = min(len(st_l) - len(st_l.lstrip("#")), 3)
+        txt = st_l[lvl:].strip()
+        # ใช้สไตล์หัวข้อจริงของ Word เพื่อให้บานหน้าต่างนำทางและสารบัญอัตโนมัติใช้ได้
+        p = doc.add_paragraph(style="Heading %d" % lvl)
+        pf = p.paragraph_format
+        pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        pf.space_before = Pt(18 if lvl == 1 else (14 if lvl == 2 else 10))
+        pf.space_after = Pt(6)
+        pf.keep_with_next = True
+        run = p.add_run(insert_zwsp(txt))
+        style_run(run, bold=True)
+        run.font.size = HEAD_SIZE[lvl]
+        rpr = run._element.get_or_add_rPr()
+        szcs = rpr.find(qn("w:szCs"))
+        if szcs is not None:
+            szcs.set(qn("w:val"), str(int(HEAD_SIZE[lvl].pt * 2)))
+        i += 1
+        continue
+
+    if not st_l:
+        i += 1
+        continue
+
+    add_inline(doc, st_l)
+    i += 1
+
+doc.save(OUT)
+print("เขียน %s แล้ว" % OUT)
+print("  รูป %d  ตาราง %d  บล็อกคำสั่ง %d" % (img_count, tbl_count, code_count))
+print("  ขนาด %.1f MB" % (os.path.getsize(OUT) / 1048576))

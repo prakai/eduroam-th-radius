@@ -1,0 +1,23 @@
+# ค่าของสถาบันและความลับ ห้ามขึ้น repository เด็ดขาด
+site.conf
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.der
+index.txt*
+serial*
+
+# ไฟล์ที่สร้างขึ้น
+dist/
+*.tar.gz
+SHA256SUMS
+
+# ไฟล์ที่ตัวสร้างเขียน (สร้างจากต้นฉบับได้ ไม่ต้องเก็บ)
+template/proxy-eduroam.conf
+template/clients-eduroam.conf
+template/sites-available/eduroam
+
+# รายงานของตัวตรวจ
+eduroam-check-*.txt

@@ -1,0 +1,362 @@
+######################################################################
+#
+#	As of 2.0.0, FreeRADIUS supports virtual hosts using the
+#	"server" section, and configuration directives.
+#
+#	Virtual hosts should be put into the "sites-available"
+#	directory.  Soft links should be created in the "sites-enabled"
+#	directory to these files.  This is done in a normal installation.
+#
+######################################################################
+#
+#	Read "man radiusd" before editing this file.  See the section
+#	titled DEBUGGING.  It outlines a method where you can quickly
+#	obtain the configuration you want, without running into
+#	trouble.  See also "man unlang", which documents the format
+#	of this file.
+#
+######################################################################
+
+server eduroam {
+
+#
+# [SITE] เลือกตระกูลที่อยู่ IPv4 หรือ IPv6 อย่างใดอย่างหนึ่ง
+#
+#  ห้ามใส่ ipv4addr และ ipv6addr ในบล็อก listen เดียวกัน
+#  เพราะ freeradius จะใช้เพียงค่าแรกที่พบ แล้วเงียบ ๆ ไม่ฟังอีกตระกูลหนึ่ง
+#  ซึ่งทำให้เข้าใจผิดว่าเปิดฟังทั้งสองตระกูลแล้ว (ฉบับก่อนหน้านี้ผิดข้อนี้)
+#
+#  ถ้าจำเป็นต้องฟังทั้งสองตระกูลจริง ให้เปิดบล็อกทั้งสองชุด ไม่ใช่รวมในบล็อกเดียว
+#  และต้องตั้ง proxy-eduroam.conf กับ clients-eduroam.conf ให้ตรงตระกูลกันด้วย
+#
+#--BEGIN IPV4--
+listen {
+	type = auth
+
+	ipv4addr = *				# [SITE] IPv4
+
+	port = 0
+
+#	interface = eth0
+#	clients = per_socket_clients
+
+	limit {
+	      max_connections = 16
+	      lifetime = 0
+	      idle_timeout = 30
+	}
+}
+#--END IPV4--
+
+# [SITE] IPv6 -- ตัวสร้างจะเปิดบล็อกนี้ให้เมื่อ ADDRESS_FAMILY=ipv6
+#--BEGIN IPV6--
+#listen {
+#	type = auth
+#	ipv6addr = *
+#	port = 0
+#	limit {
+#	      max_connections = 16
+#	      lifetime = 0
+#	      idle_timeout = 30
+#	}
+#}
+#--END IPV6--
+
+#--BEGIN IPV4--
+listen {
+	type = acct
+
+	ipv4addr = *				# [SITE] IPv4 ให้ตรงกับบล็อก auth
+
+	port = 0
+
+#	interface = eth0
+#	clients = per_socket_clients
+
+	limit {
+#		max_pps = 0
+#		idle_timeout = 0
+#		lifetime = 0
+#		max_connections = 0
+	}
+}
+#--END IPV4--
+
+# [SITE] IPv6 -- ตัวสร้างจะเปิดบล็อกนี้ให้เมื่อ ADDRESS_FAMILY=ipv6
+#--BEGIN IPV6--
+#listen {
+#	type = acct
+#	ipv6addr = *
+#	port = 0
+#	limit {
+#	}
+#}
+#--END IPV6--
+
+#
+#  Authorization
+#
+authorize {
+
+	#
+	# Filtering for bad eduroam User-Name format
+	if (!&session-state:Tmp-String-0 || &session-state:Tmp-String-0 != "Validated") {
+
+		$INCLUDE ${confdir}/eduroam-realm-checks.conf
+
+		update session-state {
+			&Tmp-String-0 = "Validated"
+		}
+	}
+
+	#
+	# eduroam Monitoring Check
+	if (!&session-state:Tmp-String-1 || &session-state:Tmp-String-1 != "Validated") {
+
+		$INCLUDE ${confdir}/eduroam-mon-checks.conf
+
+		update session-state {
+			&Tmp-String-1 = "Validated"
+		}
+	}
+
+	#
+	# The "sufffix" module takes care of stripping the domain
+	# (e.g. "@example.com") from the User-Name attribute.
+	preprocess
+	suffix
+
+	#
+	# Change realm to be LOCAL for local user or others to NRO
+	if (&Realm && &Realm == "uxx.ac.th") {		# [SITE] realm ของสถาบัน
+		#
+		# If user database is on local (file, LDAP, MySQL),
+		# uncomment this block
+		#
+		update control {
+			Proxy-To-Realm := LOCAL
+		}
+		#
+		# - OR -
+		# If user database is on NPS, uncomment this block
+		#
+		#update control {
+		#	Proxy-To-Realm := "nps.uxx.ac.th"	# [SITE]
+		#}
+	}
+	#
+	# Sub-realm of uxx.ac.th: keep the realm chosen by "suffix".
+	# A sub-realm listed in proxy-eduroam.conf goes to its server,
+	# any other one matches "realm ~.uxx.ac.th" and is rejected.
+	elsif (&Realm && &Realm =~ /\.uxx\.ac\.th$/) {	# [SITE] ต้องใส่ \ หน้าจุดทุกตัว
+		ok
+	}
+	else {
+		#
+		# [KEEP] ด่านกันลูป
+		#
+		#  ถึงตรงนี้แปลว่า realm ไม่ใช่ของสถาบันนี้ คำขอจึงจะถูกส่งออกไปที่ NRO
+		#  ถ้าคำขอนั้น "เข้ามาจาก NRO" อยู่แล้ว การส่งกลับออกไปจะวนไปมาระหว่างสองฝ่าย
+		#  ตามปกติ NRO ไม่ส่งคำขอของ realm ภายนอกมาให้สถาบัน แต่กันไว้เพราะราคาถูก
+		#  และลูปเป็นอาการที่หาสาเหตุยากที่สุดอย่างหนึ่ง
+		#
+		#  เทียบด้วยที่อยู่ต้นทางเพราะเป็นค่าที่แน่นอนที่สุด ไม่ต้องพึ่งโมดูลเพิ่ม
+		#  ถ้าใช้ IPv6 ให้ใช้บรรทัดที่คอมเมนต์ไว้ข้างล่างแทน
+		#
+		if (&Packet-Src-IP-Address == 202.28.112.6 || &Packet-Src-IP-Address == 202.28.197.6) {
+			update reply {
+				Reply-Message := "This server does not serve the realm of %{User-Name}"
+			}
+			reject
+		}
+		# [SITE] IPv6
+		#if (&Packet-Src-IPv6-Address == 2001:3c8:e100:1024::6 || &Packet-Src-IPv6-Address == 2001:3c8:e100:197::6) {
+		#	update reply {
+		#		Reply-Message := "This server does not serve the realm of %{User-Name}"
+		#	}
+		#	reject
+		#}
+
+		update request {
+			Realm := "eduroam"
+		}
+		update control {
+			Proxy-To-Realm := "eduroam"
+		}
+	}
+
+	#
+	#  default log from radius
+	auth_log
+
+	#
+	#  This module takes care of EAP-MD5, EAP-TLS, and EAP-LEAP
+	#  authentication.
+	eap-eduroam {
+		ok = return
+	}
+
+	#
+	#  If "status_server = yes", then Status-Server messages are passed
+	#  through the following section, and ONLY the following section.
+	Autz-Type Status-Server {
+		ok
+	}
+
+}
+
+#
+#  Authentication
+#
+authenticate {
+
+	#
+	#  Most people want CHAP authentication
+	Auth-Type CHAP {
+		chap
+	}
+
+	#
+	#  MSCHAP authentication.
+	Auth-Type MS-CHAP {
+		mschap
+	}
+
+	#
+	# [KEEP] ต้องเป็น eap-eduroam ไม่ใช่ eap
+	#
+	#  โมดูลชื่อ eap เป็นของแพ็กเกจ Debian ซึ่งใช้ใบรับรองและรหัสผ่านกุญแจ
+	#  ชุดปริยายของแพ็กเกจ ไม่ใช่ใบรับรองของสถาบัน
+	#  ตามปกติบล็อกนี้ไม่ถูกเรียก เพราะ eap-eduroam ตั้ง Auth-Type
+	#  เป็นชื่อ instance ของตัวเอง แต่ถ้าวันหนึ่งมีอะไรตั้ง Auth-Type := EAP
+	#  ระบบจะยืนยันตัวตนด้วยใบรับรองผิดใบโดยไม่มีใครรู้
+	Auth-Type EAP {
+		eap-eduroam
+	}
+
+	#
+	#  Allow EAP authentication.
+	eap-eduroam
+
+}
+
+#
+#  Pre-accounting
+#
+preacct {
+
+	preprocess
+	suffix
+
+}
+
+#
+#  Accounting
+#
+accounting {
+
+	#
+	#  Create a 'detail'ed log of the packets.
+	detail
+
+	#radutmp
+
+	#  Filter attributes from the accounting response.
+	attr_filter.accounting_response
+
+	Acct-Type Status-Server {
+
+	}
+
+}
+
+#
+#  Session
+#
+session {
+
+	#radutmp
+
+}
+
+#
+#  Post-Authentication
+#
+post-auth {
+
+	#
+	#  For EAP-TTLS and PEAP, add the cached attributes to the reply.
+	update {
+		&reply: += &session-state:
+	}
+
+	#
+	#  default log from radius
+	reply_log
+
+	#  Remove reply message if the response contains an EAP-Message
+	remove_reply_message_if_eap
+
+	#
+	#  Access-Reject packets are sent through the REJECT sub-section of the
+	#  post-auth section.
+	Post-Auth-Type REJECT {
+		attr_filter.access_reject
+	}
+
+}
+
+#
+#  Pre-proxy
+#
+pre-proxy {
+
+	#
+	# Update Operator-Name to IdP
+	if (!Operator-Name) {
+		update proxy-request {
+			Operator-Name := "1uxx.ac.th"	# [SITE] เลข 1 ตามด้วย realm ของสถาบัน
+		}
+	}
+
+	#
+	# [KEEP] คีย์สำหรับกระจายภาระไปยัง nro1 และ nro2
+	#
+	#  pool ชื่อ eduroam-th ใน proxy-eduroam.conf เป็นชนิด keyed-balance
+	#  ซึ่งเลือกเครื่องปลายทางจากการ hash ค่านี้ ค่าเดียวกันไปเครื่องเดียวกันเสมอ
+	#  จึงทำให้ทุกแพ็กเกตของการสนทนา EAP ชุดเดียวกันไปที่เครื่องเดิม
+	#  ซึ่งเป็นเงื่อนไขที่ EAP บังคับ
+	#
+	#  ใช้ Calling-Station-Id ซึ่งเป็น MAC ของอุปกรณ์ผู้ใช้ และคงที่ตลอดการสนทนา
+	#  ถ้าอุปกรณ์เครือข่ายไม่ส่งค่านี้มา ให้ใช้ User-Name แทน ซึ่งคงที่เช่นกัน
+	#  ถ้าไม่ตั้งค่านี้เลย keyed-balance จะทำงานเหมือน load-balance แล้ว EAP จะล้มแบบสุ่ม
+	#
+	update control {
+		Load-Balance-Key := "%{%{Calling-Station-Id}:-%{User-Name}}"
+	}
+
+	#
+	#  Filter requests sent to remote servers based on the rules
+	#  defined in the 'attrs.pre-proxy' file.
+	#if(&Packet-Type != "Accounting-Request") {
+	#	attr_filter.pre-proxy
+	#}
+
+	#
+	#  Log of packets proxied to a home server.
+	pre_proxy_log
+
+}
+
+#
+#  Post-proxy
+#
+post-proxy {
+
+	#
+	#  Log of replies from a home server.
+	post_proxy_log
+
+}
+
+} # server eduroam {}

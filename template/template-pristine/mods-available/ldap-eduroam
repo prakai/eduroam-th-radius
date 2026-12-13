@@ -1,0 +1,234 @@
+# -*- text -*-
+#
+#  $Id: 4b7e4585c029b8617aa7b9169a42bf50a5ec4938 $
+
+#
+#  Lightweight Directory Access Protocol (LDAP)
+#
+ldap ldap-eduroam {
+
+	#  Use the host name in the LDAP server certificate (needed by start_tls).
+	server = "your-ldap-server-host-name"	# [SITE] ต้องเป็นชื่อโฮสต์ที่ตรงกับใบรับรองของ LDAP
+
+#	port = 389
+
+	#  Dedicated read-only account. Do not use anonymous bind: the
+	#  NT-Password attribute must be readable by this account only.
+	identity = 'cn=freeradius,ou=Services,dc=uxx,dc=ac,dc=th'	# [SITE]
+	# [SITE] รหัสผ่านของบัญชี bind
+	password = CHANGE-ME-LDAP-PASSWORD
+
+	basedn = "ou=People,dc=uxx,dc=ac,dc=th"	# [SITE]
+
+	sasl {
+#		mech = 'PLAIN'
+#		proxy = 'autz_id'
+#		realm = 'uxx.ac.th'
+	}
+
+	#  Generic valuepair attribute
+
+#	valuepair_attribute = 'radiusAttribute'
+
+	update {
+		control:Password-With-Header	+= 'userPassword'
+#		control:NT-Password		:= 'ntPassword'
+		control:NT-Password		:= 'sambaNTPassword'
+#		reply:Reply-Message		:= 'radiusReplyMessage'
+
+		control:			+= 'radiusControlAttribute'
+		request:			+= 'radiusRequestAttribute'
+		reply:				+= 'radiusReplyAttribute'
+	}
+
+#	edir = no
+
+#	edir_autz = no
+
+	#  User object identification.
+	user {
+
+		base_dn = "${..basedn}"
+
+		# [SITE] เปลี่ยน uid เป็นแอตทริบิวต์ที่สถาบันใช้เก็บชื่อผู้ใช้
+		filter = "(uid=%{%{Stripped-User-Name}:-%{User-Name}})"
+
+		sasl {
+#			mech = 'PLAIN'
+#			proxy = &User-Name
+#			realm = 'example.org'
+		}
+
+		#  Search scope, may be 'base', 'one', sub' or 'children'
+		scope = 'sub'
+
+		#  Server side result sorting
+#		sort_by = '-uid'
+
+		#  If this is undefined, anyone is authorised.
+#		access_attribute = 'dialupAccess'
+		access_attribute = 'uid'
+
+		#  Control whether the presence of 'access_attribute'.
+#		access_positive = yes
+
+	}
+
+	#  User membership checking.
+	group {
+	
+		base_dn = "${..basedn}"
+
+		filter = '(objectClass=posixGroup)'
+
+		# Search scope, may be 'base', 'one', sub' or 'children'
+		scope = 'sub'
+
+#		name_attribute = cn
+
+#		membership_filter = "(|(member=%{control:Ldap-UserDn})(memberUid=%{%{Stripped-User-Name}:-%{User-Name}}))"
+
+		membership_attribute = 'memberOf'
+
+#		cacheable_name = 'no'
+#		cacheable_dn = 'no'
+
+#		cache_attribute = 'LDAP-Cached-Membership'
+
+	}
+
+	#  User profiles.
+	profile {
+
+#		filter = '(objectclass=radiusprofile)'
+
+#		default = 'cn=radprofile,dc=example,dc=org'
+
+#		attribute = 'radiusProfileDn'
+
+	}
+
+	#  Bulk load clients from the directory
+	client {
+
+		base_dn = "${..basedn}"
+
+		filter = '(objectClass=radiusClient)'
+
+		# Search scope, may be 'base', 'one', 'sub' or 'children'
+#		scope = 'sub'
+
+		template {
+#			login				= 'test'
+#			password			= 'test'
+#			proto	 			= tcp
+#			require_message_authenticator	= yes
+
+#			coa_server {
+#				response_window = 2.0
+#			}
+		}
+
+		#  Client attribute mappings are in the format:
+		attribute {
+			ipaddr				= 'radiusClientIdentifier'
+			secret				= 'radiusClientSecret'
+#			shortname			= 'radiusClientShortname'
+#			nas_type			= 'radiusClientType'
+		}
+	}
+
+	#  Load clients on startup
+#	read_clients = no
+
+	#  Modify user object on receiving Accounting-Request
+	accounting {
+
+		reference = "%{tolower:type.%{Acct-Status-Type}}"
+
+		type {
+			start {
+				update {
+					description := "Online at %S"
+				}
+			}
+
+			interim-update {
+				update {
+					description := "Last seen at %S"
+				}
+			}
+
+			stop {
+				update {
+					description := "Offline at %S"
+				}
+			}
+		}
+	}
+
+	#  Post-Auth can modify LDAP objects too
+	post-auth {
+		update {
+			description := "Authenticated at %S"
+		}
+	}
+
+	#  LDAP connection-specific options.
+	options {
+
+#		dereference = 'always'
+
+		chase_referrals = yes
+		rebind = yes
+
+		res_timeout = 10
+
+		srv_timelimit = 3
+
+		net_timeout = 1
+
+		idle = 60
+
+		probes = 3
+
+		interval = 3
+
+		ldap_debug = 0x0028
+
+	}
+
+	#  This subsection configures the tls related items.
+	tls {
+
+		start_tls = yes
+
+		ca_file	= ${certdir}/ldap-ca.pem	# CA that signed the LDAP server certificate
+
+#		ca_path	= ${certdir}
+#		certificate_file = /path/to/radius.crt
+#		private_key_file = /path/to/radius.key
+#		random_file = /dev/urandom
+
+		require_cert	= 'demand'
+
+	}
+
+	pool {
+
+		start = ${thread[pool].start_servers}
+
+		min = ${thread[pool].min_spare_servers}
+		max = ${thread[pool].max_servers}
+		spare = ${thread[pool].max_spare_servers}
+
+		uses = 0
+
+		retry_delay = 30
+
+		lifetime = 0
+
+		idle_timeout = 60
+
+	}
+}

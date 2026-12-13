@@ -40,12 +40,12 @@ cd /etc/freeradius/3.0
 cp site.conf.example site.conf
 chmod 600 site.conf
 nano site.conf
-python3 generate.py
-bash fix-permissions.sh
+./script-generate
+./script-fix-permissions
 freeradius -XC
 ```
 
-ดูว่าจะเขียนไฟล์ใดบ้างก่อนเขียนจริงด้วย `python3 generate.py --dry-run`
+ดูว่าจะเขียนไฟล์ใดบ้างก่อนเขียนจริงด้วย `./script-generate --dry-run`
 
 ตัวสร้างทำสิ่งที่พลาดบ่อยให้เอง ได้แก่ ประกอบ `Operator-Name` เป็นเลข `1` ตามด้วย realm ·
 ใส่ `\` หน้าจุดทุกตัวใน regex ของ sub-realm · กระจาย shared secret ไปครบทั้งสี่จุด ·
@@ -58,7 +58,7 @@ freeradius -XC
 ไฟล์ที่ตัวสร้างเขียนจะมีหัวสามบรรทัดขึ้นต้นด้วย `#@generated-by` พร้อมลายนิ้วมือของเนื้อไฟล์
 ถ้ามีใครแก้ไฟล์เหล่านั้นด้วยมือ ตัวสร้างจะตรวจพบและ **หยุดโดยไม่เขียนทับ**
 ให้ย้ายสิ่งที่แก้ไปอยู่ใน `site.conf` หรือ `clients-local.conf` แล้วรันใหม่
-หรือถ้ายืนยันว่าทิ้งได้ ให้ใช้ `python3 generate.py --force`
+หรือถ้ายืนยันว่าทิ้งได้ ให้ใช้ `./script-generate --force`
 
 ไฟล์เดิมที่จะถูกเขียนทับจะถูกสำรองไว้ที่ `/root/freeradius-template-backup/<วันเวลา>/` ก่อนทุกครั้ง
 
@@ -82,9 +82,9 @@ freeradius -XC
 ## 3. ตัวตรวจก่อนใช้งานจริง
 
 ```
-python3 check.py                     ตรวจเฉพาะในเครื่อง ไม่แตะเครือข่าย
-python3 check.py --network           ตรวจการติดต่อ nro1 และ nro2 ด้วย
-python3 check.py --user u@realm      ทดสอบยืนยันตัวตนจริงด้วย PEAP และ TTLS
+./script-check                     ตรวจเฉพาะในเครื่อง ไม่แตะเครือข่าย
+./script-check --network           ตรวจการติดต่อ nro1 และ nro2 ด้วย
+./script-check --user u@realm      ทดสอบยืนยันตัวตนจริงด้วย PEAP และ TTLS
 ```
 
 รายการตรวจใช้รหัสคงที่ **ชุดคำศัพท์เดียวกับ IdP Probe ของ eduroam-mon**
@@ -104,7 +104,7 @@ python3 check.py --user u@realm      ทดสอบยืนยันตัว�
 
 **nro2 ไม่ตอบถือเป็นข้อสังเกต ไม่ใช่ไม่ผ่าน** เพราะ nro2 เพิ่งถูกเพิ่มเข้าระบบ
 และจะเริ่มให้บริการเมื่อ cut-off เสร็จ เมื่อ cut-off เสร็จแล้วให้เปลี่ยนค่า
-`NRO2_IN_GRACE` ใน `check.py` เป็น `False` เพื่อให้รายงานเป็นไม่ผ่าน
+`NRO2_IN_GRACE` ใน `script-check` เป็น `False` เพื่อให้รายงานเป็นไม่ผ่าน
 
 ### ไฟล์รายงานที่ส่งต่อได้
 
@@ -149,10 +149,10 @@ secret ตรงกับที่ออกให้หรือไม่ โด
 | `eduroam-mon-checks.conf` | template | ทับ |
 | `mods-available/eap-eduroam` | template | ทับ |
 | `mods-available/files-eduroam`, `ldap-eduroam`, `sql-eduroam` | template | ทับ |
-| `fix-permissions.sh` | template | ทับ |
+| `script-fix-permissions` | template | ทับ |
 | `VERSION` | template | ทับ |
-| `generate.py` | template | ทับ |
-| `check.py` | template | ทับ |
+| `script-generate` | template | ทับ |
+| `script-check` | template | ทับ |
 | `site.conf.example` | template | ทับ |
 | `template-pristine/*` | template | ทับ |
 | **`site.conf`** | **สถาบัน** | **ไม่ทับ** |
@@ -248,18 +248,18 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
    ซึ่งปฏิเสธผู้มาเยือนที่ถูกต้องด้วย เปลี่ยนเป็นรายชื่อโดเมนผู้บริโภคที่ระบุชัด
    และให้รายชื่อนั้นทำงานเฉพาะคำขอที่ realm ไม่ใช่ของสถาบัน
    ส่วนการตรวจเชิงโครงสร้างยังใช้กับทุกทิศทาง
-7. **เพิ่ม `fix-permissions.sh`** แทน `chown -Rh freerad:freerad` ซึ่งโอนกุญแจส่วนตัว
+7. **เพิ่ม `script-fix-permissions`** แทน `chown -Rh freerad:freerad` ซึ่งโอนกุญแจส่วนตัว
    ให้เป็นของผู้ใช้ที่เดมอนรันอยู่ รุ่นนี้ให้ `root` เป็นเจ้าของ กลุ่ม `freerad` อ่านได้เท่านั้น
 8. **เพิ่ม `VERSION`** เพื่อให้ตอบได้ว่าสถาบันใช้ชุดคอนฟิกรุ่นใดเวลาขอความช่วยเหลือ
 9. **เพิ่มคำเตือนเรื่องใบรับรองของ realm ที่มีหลายเครื่อง** ทุกเครื่องของ realm เดียวกัน
    ต้องใช้ใบรับรองใบเดียวกัน ห้ามรัน `certs/bootstrap` แยกบนแต่ละเครื่อง
-10. **เพิ่มตัวสร้างคอนฟิก** `generate.py` กับ `site.conf` ไฟล์ค่าเดียวของสถาบัน
+10. **เพิ่มตัวสร้างคอนฟิก** `script-generate` กับ `site.conf` ไฟล์ค่าเดียวของสถาบัน
     และไดเร็กทอรี่ `template-pristine` สำหรับต้นฉบับของไฟล์ที่ใช้งานในที่เดิม
-11. **`fix-permissions.sh` อ้างไดเร็กทอรี่ของตัวเองเป็นค่าปริยาย** จึงไม่ไปแก้ไดเร็กทอรี่อื่น
+11. **`script-fix-permissions` อ้างไดเร็กทอรี่ของตัวเองเป็นค่าปริยาย** จึงไม่ไปแก้ไดเร็กทอรี่อื่น
     โดยไม่ตั้งใจเวลารันจากที่อื่น
-12. **เพิ่มตัวตรวจก่อนใช้งานจริง** `check.py` พร้อมไฟล์รายงานที่ส่งต่อผู้ดูแลได้
+12. **เพิ่มตัวตรวจก่อนใช้งานจริง** `script-check` พร้อมไฟล์รายงานที่ส่งต่อผู้ดูแลได้
     และรหัสรายการตรวจที่ใช้คำศัพท์ร่วมกับ eduroam-mon
-13. **`fix-permissions.sh` ตั้ง `site.conf` เป็น 600 ไม่ใช่ 640** เพราะไฟล์นั้นเก็บความลับ
+13. **`script-fix-permissions` ตั้ง `site.conf` เป็น 600 ไม่ใช่ 640** เพราะไฟล์นั้นเก็บความลับ
     และตัวเดมอนไม่ได้อ่านมันเลย จึงไม่มีเหตุให้เปิดให้กลุ่ม `freerad` อ่าน
 14. **เพิ่มตัวอย่าง client `localhost-mgmt`** ใน `clients-local.conf` สำหรับตรวจระบบ
     ด้วยตัวเองหลังปิด `localhost` ที่ใช้ secret ตัวอย่างไปแล้ว
@@ -272,12 +272,12 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 
 1. สำรองคอนฟิกเดิม
 2. แตกชุดนี้ลง `/etc/freeradius/3.0`
-3. กรอกค่าใน `site.conf` แล้ว `python3 generate.py`
+3. กรอกค่าใน `site.conf` แล้ว `./script-generate`
    (หรือกรอกทุกจุดที่กำกับ `[SITE]` ด้วยมือตามคู่มือ)
 4. สร้างใบรับรองในไดเร็กทอรี่ `certs`
-5. `bash fix-permissions.sh`
+5. `./script-fix-permissions`
 6. `freeradius -XC` ต้องได้ `Configuration appears to be OK`
 7. ทดสอบด้วย `tool/rad_eap_test` ทั้ง PEAP และ TTLS
-8. `python3 check.py` แล้วแก้ทุกรายการที่ไม่ผ่าน
+8. `./script-check` แล้วแก้ทุกรายการที่ไม่ผ่าน
    โดยเฉพาะการลบผู้ใช้ทดสอบ และการปิด client `localhost` ที่ใช้ secret `testing123`
-9. `python3 check.py --network --user <บัญชีจริง>` เพื่อยืนยันครบวงจรก่อนเปิดใช้งาน
+9. `./script-check --network --user <บัญชีจริง>` เพื่อยืนยันครบวงจรก่อนเปิดใช้งาน

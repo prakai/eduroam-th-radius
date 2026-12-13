@@ -61,9 +61,14 @@ eduroam เริ่มต้นขึ้นในปี 2546 จากการ
 
 ```
 |	+------------------+
-+---| eduroam-TH       |
++---| eduroam-TH nro1  |
 |	+------------------+
-|    202.28.112.6
+|    nro1.uni.net.th (202.28.112.6)
+|
+|	+------------------+
++---| eduroam-TH nro2  |
+|	+------------------+
+|    nro2.uni.net.th (202.28.197.6)
 |
 |	+------------------+
 +---| RADIUS server    |  Main Realm
@@ -94,6 +99,14 @@ eduroam เริ่มต้นขึ้นในปี 2546 จากการ
 |
 +---[ WLC or AP ]
 ```
+
+NRO ของ eduroam-TH มีเครื่องแม่ข่ายสองเครื่องคือ nro1 และ nro2 ทำงานอิสระจากกัน ไม่มีที่อยู่เสมือน การตั้งค่าปกติคือใช้ทั้งสองเครื่อง ชุดคอนฟิกใส่ที่อยู่ของทั้งสองเครื่องมาให้เรียบร้อยแล้ว ผู้ติดตั้งไม่ต้องเลือกว่าจะใช้เครื่องใด เหลือเพียงกรอก secret ซึ่งใช้ค่าเดียวกันทั้งสองเครื่อง
+
+RADIUS server ของสถาบันรู้จัก NRO สองทาง ขาออกประกาศเป็น home server ในไฟล์ `proxy-eduroam.conf` และขาเข้าประกาศเป็น client ในไฟล์ `clients-eduroam.conf` ทั้งสองไฟล์มีรายการของ nro1 และ nro2 ครบอยู่แล้ว
+
+ไฟร์วอลล์ของสถาบันต้องเปิด UDP 1812 และ 1813 กับที่อยู่ของทั้งสองเครื่อง ทั้งขาเข้าและขาออก ถ้าเปิดเฉพาะ nro1 คำขอที่มาจาก nro2 จะถูกทิ้งโดยไม่มีข้อความใดในไฟล์ log ซึ่งเป็นอาการที่หาสาเหตุได้ยาก
+
+รายละเอียดการตั้งค่าและเหตุผลที่ชุดคอนฟิกใช้ `keyed-balance` ไม่ใช่ `load-balance` อยู่ในหัวข้อ การติดตั้งใช้งานร่วมกับ eduroam-TH
 
 ```
 == Hosts Account/Password ==
@@ -255,9 +268,17 @@ $INCLUDE clients-eduroam.conf
 
 ### กรอกค่าของสถาบันด้วยไฟล์เดียว
 
-realm ของสถาบันต้องกรอกตรงกัน 5 จุดในไฟล์คอนฟิก และอีก 6 ช่องในไฟล์ใบรับรองสามไฟล์ โดยสองจุดเป็น regex ที่ต้องใส่เครื่องหมาย \ หน้าจุดทุกตัว และอีกจุดหนึ่งคือ Operator-Name ที่ต้องเป็นเลข 1 ติดกับ realm โดยไม่มีจุดหรือเว้นวรรคคั่น การกรอกด้วยมือจึงพลาดได้ง่าย และพลาดในแบบที่ freeradius -XC ยังผ่าน จึงไม่มีอะไรเตือน
+ชุดคอนฟิกนี้มีไฟล์ที่ต้องใส่ค่าของสถาบันอยู่หลายไฟล์ และค่าเดียวกันต้องใส่ซ้ำในหลายไฟล์ เช่น ชื่อ realm ของสถาบัน หรือ shared secret ที่ใช้กับ eduroam-TH ถ้ากรอกด้วยมือทีละไฟล์ ความผิดพลาดที่พบบ่อยที่สุดคือกรอกไม่ครบทุกไฟล์ หรือกรอกครบแต่ค่าไม่ตรงกัน
 
-ชุดคอนฟิกนี้มีตัวสร้างที่กระจายค่าให้ครบทุกจุดจากไฟล์ site.conf ไฟล์เดียว
+ความผิดพลาดแบบนี้ตรวจยาก เพราะคำสั่งตรวจคอนฟิก freeradius -XC จะยังบอกว่าคอนฟิกถูกต้อง มันตรวจได้แค่รูปแบบการเขียน ไม่ได้ตรวจว่าค่าที่กรอกตรงกันหรือไม่ ปัญหาจึงไปปรากฏตอนมีผู้ใช้งานจริง และมักเป็นอาการที่หาสาเหตุได้ยาก
+
+ชุดคอนฟิกนี้จึงมีไฟล์ site.conf ไว้ให้กรอกค่าของสถาบันที่เดียว แล้วใช้สคริปต์ script-generate นำค่าที่กรอกไว้ไปเติมให้ครบทุกไฟล์ที่ต้องใช้ ได้แก่
+
+- proxy-eduroam.conf และ clients-eduroam.conf สำหรับการเชื่อมต่อกับ eduroam-TH
+- sites-available/eduroam และ sites-available/eduroam-status สำหรับการให้บริการ
+- eduroam-realm-checks.conf สำหรับการคัดกรองบัญชีผู้ใช้
+- mods-available/eap-eduroam, ldap-eduroam และ sql-eduroam สำหรับการตรวจสอบบัญชีผู้ใช้
+- certs/ca.cnf, server.cnf และ client.cnf สำหรับข้อมูลที่จะปรากฏในใบรับรอง
 
 ```
 cd /etc/freeradius/3.0
@@ -266,22 +287,26 @@ cp site.conf.example site.conf
 chmod 600 site.conf
 nano site.conf
 
-python3 generate.py
+./script-generate
 ```
 
-site.conf มีเจ็ดหมวด คือบทบาทของเครื่อง, realm, ตระกูลที่อยู่ไอพี, secret ของ NRO, ใบรับรอง, secret ของ status server และแหล่งข้อมูลผู้ใช้ ทุกช่องมีคำอธิบายกำกับอยู่ในไฟล์
+ค่าที่ต้องกรอกใน site.conf มีเจ็ดหมวด คือบทบาทของเครื่อง, realm ของสถาบัน, ตระกูลที่อยู่ไอพี, shared secret ที่ใช้กับ eduroam-TH, ข้อมูลใบรับรอง, รหัสของ status server และแหล่งข้อมูลบัญชีผู้ใช้ ทุกช่องมีคำอธิบายกำกับไว้ในไฟล์แล้ว
 
-ดูว่าจะเขียนไฟล์ใดบ้างก่อนเขียนจริงด้วย python3 generate.py --dry-run
+อยากดูก่อนว่าจะมีไฟล์ใดถูกแก้บ้าง สั่ง ./script-generate --dry-run จะแสดงรายการให้ดูโดยยังไม่แก้ไฟล์จริง
 
-ตัวสร้างสร้างไฟล์จากต้นฉบับใหม่ทุกครั้ง ไม่แก้ซ้อนของเดิม จึงรันซ้ำได้ และเมื่อเปลี่ยนค่าใน site.conf แล้วรันใหม่ ค่าใหม่จะมีผลครบทุกจุด ไฟล์เดิมถูกสำรองไว้ที่ /root/freeradius-template-backup/ ก่อนเขียนทุกครั้ง
+**แก้ค่าแล้วรันซ้ำได้เสมอ** ถ้ากรอกผิดหรือต้องการเปลี่ยนค่าภายหลัง ให้แก้ที่ site.conf แล้วรันใหม่ ค่าใหม่จะไปถึงทุกไฟล์ครบเหมือนเดิม ไม่ต้องไล่แก้ทีละไฟล์และไม่ต้องกังวลว่าของเก่าจะค้าง ก่อนแก้ไฟล์ทุกครั้งสคริปต์จะสำรองของเดิมไว้ที่ /root/freeradius-template-backup/ ตามวันเวลาที่รัน
 
-site.conf เก็บ shared secret ของ NRO รหัสผ่านกุญแจ และรหัสผ่านฐานข้อมูล จึงต้องตั้งสิทธิ์เป็น 600 และห้ามนำขึ้น git, Google Drive หรือที่เก็บร่วม
+**ถ้าเคยแก้ไฟล์ด้วยมือไว้ สคริปต์จะไม่ลบของที่แก้ไว้** เมื่อพบว่าไฟล์ใดถูกแก้หลังจากที่สคริปต์เคยสร้างไว้ มันจะหยุดและแจ้งชื่อไฟล์นั้นให้ทราบ แทนที่จะเขียนทับ ให้ย้ายสิ่งที่แก้ไว้ไปอยู่ใน site.conf หรือใน clients-local.conf แล้วจึงรันใหม่
 
-สิ่งที่ตัวสร้างไม่ทำให้ เพราะเป็นการเปลี่ยนโครงสร้างไม่ใช่การกรอกค่า คือการทำ symlink ใน sites-enabled และ mods-enabled การเรียกโมดูล ldap-eduroam หรือ sql-eduroam ใน eduroam-inner-tunnel การเปิดบล็อก NPS และการสร้างใบรับรอง ทั้งสี่อย่างทำตามคู่มือต่อไป
+**สิ่งที่สคริปต์ไม่ได้ทำให้** คือการเปิดใช้ไซต์และโมดูล การสลับไปใช้ Microsoft NPS และการสร้างใบรับรอง สามอย่างนี้ไม่ใช่การกรอกค่า แต่เป็นการเลือกว่าจะให้ระบบทำงานแบบใด จึงยังต้องทำตามคู่มือในหัวข้อถัดไป
 
-ถ้าใช้ตัวสร้าง ให้ข้ามสามหัวข้อถัดไปนี้ไปที่หัวข้อ ยกเลิกไซต์เดิม และเปิดใช้ไซต์ใหม่ ได้เลย สามหัวข้อถัดไปเป็นวิธีกรอกด้วยมือสำหรับผู้ที่ต้องการทำเอง
+ไฟล์ site.conf เก็บ shared secret รหัสผ่านกุญแจ และรหัสผ่านฐานข้อมูล จึงต้องตั้งสิทธิ์เป็น 600 และห้ามนำขึ้น git, Google Drive หรือที่เก็บร่วม
 
-ห้ามใช้สองวิธีสลับกันบนเครื่องเดียว ถ้ากรอกด้วยมือไว้แล้วมารันตัวสร้างทีหลัง ตัวสร้างจะตรวจพบและหยุดโดยไม่เขียนทับ เพื่อไม่ให้สิ่งที่กรอกไว้หายไป
+site.conf เป็นไฟล์ของสถาบัน เมื่ออัปเกรดชุดคอนฟิกเป็นรุ่นใหม่ ไฟล์นี้จะไม่ถูกทับ จึงไม่ต้องกรอกค่าใหม่ทั้งหมดทุกครั้งที่อัปเกรด
+
+หากต้องการกรอกเองทุกไฟล์โดยไม่ใช้สคริปต์ ให้ข้ามหัวข้อนี้ไปทำตามสามหัวข้อถัดไปแทน แต่ **ห้ามใช้สองวิธีสลับกันบนเครื่องเดียวกัน**
+
+ชุดสคริปต์ในไดเร็กทอรี่คอนฟิกเรียกใช้ได้โดยตรงโดยไม่ต้องนำหน้าด้วย python3 หรือ bash หากเครื่องใดเมานต์ /etc ด้วยตัวเลือก noexec จนเรียก ./script-generate ไม่ได้ ให้ใช้ python3 script-generate แทน ซึ่งทำงานได้เหมือนกัน
 
 ### ตระกูลที่อยู่ไอพี IPv4 หรือ IPv6
 
@@ -335,7 +360,7 @@ realm ~.uxx.ac.th {
 }
 ```
 
-### แก้ไขไฟล์ sites- available/eduroam
+### แก้ไขไฟล์ sites-available/eduroam
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -347,24 +372,26 @@ cd /etc/freeradius/3.0
 nano sites-available/eduroam
 --------
 authorize {
-
-# Change realm to be LOCAL for local user
-if (&Realm && &Realm ==  "uxx.ac.th") {
-#
-# If user database is on local (file, LDAP,...),
-# uncomment this block
-#
-update control {
-Proxy-To-Realm := LOCAL
-}
-#
-# - OR -
-# If user database is on NPS, uncomment ...
-#
-#update control {
-#	Proxy-To-Realm := "nps.uxx.ac.th"
-#}
- 	...
+	...
+	#
+	# Change realm to be LOCAL for local user or others to NRO
+	if (&Realm && &Realm == "uxx.ac.th") {		# [SITE]
+		#
+		# If user database is on local (file, LDAP, MySQL),
+		# uncomment this block
+		#
+		update control {
+			Proxy-To-Realm := LOCAL
+		}
+		#
+		# - OR -
+		# If user database is on NPS, uncomment this block
+		#
+		#update control {
+		#	Proxy-To-Realm := "nps.uxx.ac.th"	# [SITE]
+		#}
+	}
+	...
 }
 ```
 
@@ -372,14 +399,14 @@ Proxy-To-Realm := LOCAL
 ...
 
 pre-proxy {
-
- 	# Update Operator-Name to IdP
-   	if (!Operator-Name) {
-   	 	update proxy-request {
-   	         Operator-Name := "1uxx.ac.th"
-   	   	}
-   	}
- 	...
+	...
+	# Update Operator-Name to IdP
+	if (!Operator-Name) {
+		update proxy-request {
+			Operator-Name := "1uxx.ac.th"	# [SITE]
+		}
+	}
+	...
 }
 ```
 
@@ -412,7 +439,7 @@ cd ..
 
 ### สร้างไฟล์ Certificate
 
-ถ้า realm ของสถาบันมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง ทุกเครื่องต้องใช้ใบรับรองใบเดียวกันและกุญแจเดียวกัน ห้ามรัน bash bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน ให้สร้างบนเครื่องแรก แล้วสำเนาไดเร็กทอรี่ certs ไปเครื่องที่เหลือ พร้อมใช้ site.conf ที่มีค่าเหมือนกัน
+ถ้า realm ของสถาบันมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง ทุกเครื่องต้องใช้ใบรับรองใบเดียวกันและกุญแจเดียวกัน ห้ามรัน bash bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน ให้สร้างบนเครื่องแรก แล้วสำเนาเฉพาะ certs/server.pem และ certs/ca.pem ไปเครื่องที่เหลือ พร้อมใช้ site.conf ที่มีค่าเหมือนกัน ขั้นตอนเต็มอยู่ในหัวข้อ เครื่องที่สองของ realm เดียวกัน
 
 เหตุผลคืออุปกรณ์ของผู้ใช้จำใบรับรองและชื่อเซิร์ฟเวอร์ที่เคยยอมรับไว้ ถ้าสองเครื่องยื่นใบที่ต่างกัน ผู้ใช้จะถูกถามยืนยันใหม่หรือเชื่อมต่อไม่ได้เมื่อคำขอสลับไปอีกเครื่อง และอาการจะโผล่เฉพาะผู้ใช้บางคนเป็นบางครั้ง ซึ่งหาสาเหตุยากมาก
 
@@ -511,7 +538,7 @@ grep secret sites-available/eduroam-status
 ```
 cd /etc/freeradius/3.0
 
-bash fix-permissions.sh
+./script-fix-permissions
 --------
 ตั้งสิทธิ์ของ /etc/freeradius/3.0 เรียบร้อย
 
@@ -575,6 +602,82 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 ```
 
 ตัวเลือก -A กำหนด outer identity เป็น anonymous@uxx.ac.th ถ้าไม่ใส่ ใน freeradius -X จะเห็นข้อความ WARNING: Outer and inner identities are the same. User privacy is compromised. ซึ่งไม่ใช่ข้อผิดพลาด แต่แสดงว่าชื่อจริงของผู้ใช้ถูกส่งผ่านทุกเครื่องระหว่างทางโดยไม่เข้ารหัส ควรแนะนำผู้ใช้ให้ตั้ง outer identity เป็น anonymous@<realm>
+
+### เครื่องที่สองของ realm เดียวกัน
+
+หัวข้อนี้สำหรับสถาบันที่มี RADIUS server มากกว่าหนึ่งเครื่องสำหรับ realm เดียวกัน สมมุติว่ามีสองเครื่องชื่อ radius1.uxx.ac.th และ radius2.uxx.ac.th ทั้งสองเครื่องให้บริการ realm uxx.ac.th เหมือนกัน
+
+หลักการคือ **สร้างของจริงที่ radius1 เครื่องเดียว แล้วสำเนาไปใช้ที่ radius2** ไม่ใช่ทำซ้ำสองรอบ ของที่ห้ามสร้างซ้ำมีสองอย่างคือไฟล์ site.conf และใบรับรอง
+
+ให้ติดตั้ง radius1 ให้เสร็จและผ่าน freeradius -XC ก่อน แล้วจึงเริ่มที่ radius2
+
+#### ขั้นที่ 1 ทำที่ radius1
+
+ติดตั้งตามคู่มือทุกขั้นตอนตามปกติ ไม่มีอะไรต่างจากการมีเครื่องเดียว เมื่อถึงขั้นสร้างใบรับรองก็รัน bash bootstrap ตามปกติ
+
+เมื่อเสร็จแล้วตรวจว่าได้ไฟล์ที่ต้องสำเนาครบสามไฟล์
+
+```
+# ที่เครื่อง radius1
+ls -l /etc/freeradius/3.0/site.conf
+ls -l /etc/freeradius/3.0/certs/server.pem
+ls -l /etc/freeradius/3.0/certs/ca.pem
+```
+
+#### ขั้นที่ 2 ทำที่ radius2
+
+แตกชุดคอนฟิกลง /etc/freeradius/3.0 ด้วยไฟล์ .tar.gz **ไฟล์เดียวกับที่ใช้ที่ radius1** แล้วทำตามคู่มือเหมือนเดิม ยกเว้นสองหัวข้อที่เปลี่ยนไปดังนี้
+
+**แทนหัวข้อ กรอกค่าของสถาบันด้วยไฟล์เดียว** ไม่ต้องกรอก site.conf ใหม่ ให้สำเนาจาก radius1 มาทั้งไฟล์
+
+ไฟล์ site.conf ไม่มีค่าใดที่ผูกกับตัวเครื่อง ไม่มีที่อยู่ไอพีของตัวเองและไม่มีชื่อโฮสต์ เพราะคอนฟิกที่ตัวสร้างสร้างออกมาใช้ ipv4addr = * คือฟังทุกที่อยู่บนเครื่อง จึงใช้ไฟล์เดียวกันได้ทุกเครื่องของ realm
+
+**แทนหัวข้อ สร้างไฟล์ Certificate** ห้ามรัน bash bootstrap ที่ radius2 ให้สำเนาใบรับรองจาก radius1 มาแทน
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+
+scp root@radius1.uxx.ac.th:/etc/freeradius/3.0/site.conf .
+chmod 600 site.conf
+./script-generate
+
+scp root@radius1.uxx.ac.th:/etc/freeradius/3.0/certs/server.pem certs/
+scp root@radius1.uxx.ac.th:/etc/freeradius/3.0/certs/ca.pem     certs/
+
+./script-fix-permissions
+freeradius -XC
+```
+
+ไฟล์ server.pem และ ca.pem คือทั้งหมดที่โมดูล eap-eduroam เรียกใช้ จึงไม่ต้องสำเนาทั้งไดเร็กทอรี่ certs ในนั้นยังมี ca.key ซึ่งเป็นกุญแจส่วนตัวของ CA และ passwords.mk ซึ่งเก็บรหัสผ่านทั้งสี่ตัวเป็นข้อความธรรมดา สองไฟล์นี้ไม่ได้ใช้ตอนทำงาน มีไว้เพื่อออกใบรับรองใบใหม่เท่านั้น เก็บไว้ที่ radius1 เครื่องเดียวจะปลอดภัยกว่า ถ้า radius2 ถูกเจาะ ผู้บุกรุกจะออกใบรับรองปลอมในนามของสถาบันไม่ได้
+
+ต้องรัน ./script-fix-permissions หลังสำเนาทุกครั้ง เพราะไฟล์ที่ข้ามเครื่องมาจะเป็นของผู้ใช้ที่รัน scp ไม่ใช่ root:freerad ที่ freeradius ต้องการ อาการถ้าลืมคือขึ้น rlm_eap_tls: Failed initializing SSL context ตอนเริ่มบริการ
+
+ส่วนหัวข้อที่เหลือทำตามคู่มือตามปกติทุกข้อ ทั้งการทำ symlink ใน sites-enabled และ mods-enabled การตั้งรหัส status server และการทดสอบ
+
+#### ขั้นที่ 3 ตรวจว่าทั้งสองเครื่องใช้ใบเดียวกันจริง
+
+รันคำสั่งเดียวกันนี้ที่ radius1 และที่ radius2 ผลที่ได้ต้องตรงกันทุกตัวอักษร
+
+```
+openssl x509 -in /etc/freeradius/3.0/certs/server.pem -noout -fingerprint -sha256
+```
+
+**อย่าตรวจด้วย subject หรือ issuer** เพราะสองค่านั้นสร้างมาจาก site.conf ที่เหมือนกัน จึงเหมือนกันอยู่แล้วแม้จะเป็นคนละใบ และ ./script-check ก็จะผ่านทั้งสองเครื่อง เพราะตรวจเพียงว่าใบรับรองมีอยู่ ไม่หมดอายุ และออกโดย ca.pem ของเครื่องนั้นเอง ซึ่งเป็นจริงทั้งคู่ ลายนิ้วมือเป็นค่าเดียวที่ต่างกันเมื่อเป็นคนละใบ
+
+เหตุผลที่ต้องเป็นใบเดียวกันคืออุปกรณ์ของผู้ใช้จำใบรับรองที่เคยยอมรับไว้ ถ้า radius1 และ radius2 ยื่นใบที่ต่างกัน ผู้ใช้จะถูกถามยืนยันใหม่หรือเชื่อมต่อไม่ได้เมื่อคำขอสลับไปอีกเครื่อง อาการจะโผล่เฉพาะผู้ใช้บางคนเป็นบางครั้ง ซึ่งหาสาเหตุยากมาก
+
+#### ขั้นที่ 4 เรื่องที่ต้องทำเพิ่มเมื่อมีหลายเครื่อง
+
+ชุดคอนฟิกต้องเป็นรุ่นเดียวกันทุกเครื่อง เทียบได้ด้วยไฟล์ VERSION
+
+```
+cat /etc/freeradius/3.0/VERSION
+```
+
+และต้องลงทะเบียนกับผู้ดูแล eduroam-TH **ทุกเครื่อง ไม่ใช่เฉพาะ radius1** เพราะคำขอของผู้ใช้สถาบันที่โรมมิ่งอยู่ที่อื่นจะเข้ามาที่เครื่องใดก็ได้ ถ้าลงทะเบียนไว้เครื่องเดียว ผู้ใช้จะใช้งานไม่ได้เป็นบางครั้ง รายละเอียดอยู่ในหัวข้อ สิ่งที่ต้องแจ้งผู้ดูแล eduroam-TH
+
+เมื่อต้องเปลี่ยน shared secret หรือเปลี่ยนใบรับรองในภายหลัง ต้องทำให้ตรงกันทุกเครื่องด้วยวิธีเดียวกันนี้ คือแก้ที่ radius1 แล้วสำเนาไป ไม่ใช่แก้แยกทีละเครื่อง
 
 ## 2) การติดตั้งใช้งานร่วมกับ eduroam-TH
 
@@ -729,13 +832,13 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 ```
 cd /etc/freeradius/3.0
 
-python3 check.py
+./script-check
 ```
 
 แก้ทุกรายการที่ขึ้นว่าไม่ผ่าน แล้วรันซ้ำจนไม่เหลือ จากนั้นตรวจแบบเต็มอีกครั้ง
 
 ```
-python3 check.py --network --user <บัญชีจริงของสถาบัน>
+./script-check --network --user <บัญชีจริงของสถาบัน>
 ```
 
 ตัวตรวจออกไฟล์รายงานที่ /root/eduroam-check-<realm>-<วันเวลา>.txt ซึ่งมีสองส่วน คือส่วนที่คนอ่าน และส่วนที่เครื่องอ่านรูป คีย์=ค่า เมื่อขอความช่วยเหลือ ให้แนบไฟล์นี้แทนการอธิบายอาการ รายงานไม่มีค่าความลับอยู่ข้างใน ความลับแสดงเป็นลายนิ้วมือสั้นแปดตัวอักษร ซึ่งผู้ดูแล eduroam-TH ใช้เทียบได้ว่า secret ตรงกับที่ออกให้หรือไม่ โดยสถาบันไม่ต้องส่งค่าจริงมา
@@ -765,6 +868,39 @@ nro2 ไม่ตอบถือเป็นข้อสังเกต ไม�
 - ไฟร์วอลล์เปิด UDP 1812/1813 เฉพาะ NRO, Sub-realm และ WLC/AP ของสถาบัน
 
 - ทดสอบด้วย rad_eap_test ผ่าน NRO ตามนัดกับ UniNet
+
+### ความหมายของรหัสผลตรวจ
+
+ตัวตรวจรายงานเป็นภาษาอังกฤษ เพื่อให้ส่งต่อให้ผู้ดูแล eduroam-TH หรือผู้ผลิตอุปกรณ์ได้ทันทีโดยไม่ต้องแปล และเพื่อไม่ให้ตัวอักษรเพี้ยนบนหน้าจอที่ไม่รองรับภาษาไทย ทุกบรรทัดจะขึ้นต้นด้วยรหัสของรายการตรวจ ใช้รหัสนั้นเปิดหาคำอธิบายในตารางนี้
+
+ผลมีสี่แบบ PASS คือผ่าน FAIL คือไม่ผ่าน ต้องแก้ WARN คือข้อสังเกต ยังเปิดใช้งานได้แต่ควรดู และ SKIP คือข้ามไป เพราะไม่ได้สั่งตรวจหรือขาดข้อมูลที่จะตรวจ
+
+| รหัส | ตรวจอะไร | ถ้าไม่ผ่าน |
+|---|---|---|
+| tmpl.version | รุ่นของชุดคอนฟิกที่ติดตั้งอยู่ | ไม่พบไฟล์ VERSION ให้ติดตั้งชุดคอนฟิกใหม่ให้ครบ |
+| conf.syntax | ไวยากรณ์คอนฟิกด้วย freeradius -XC | อ่านข้อความที่ -XC แจ้ง แล้วแก้ไฟล์ตามที่ระบุ |
+| conf.realm.consistent | realm ของสถาบันตรงกันครบทุกจุดในคอนฟิก | แก้ค่าที่ site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.realm.certs | อีเมลในไฟล์ใบรับรองลงท้ายด้วย realm ของสถาบัน | แก้ ORG_EMAIL ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.operator_name | Operator-Name เป็นเลข 1 ติดกับ realm | แก้ค่าที่ site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.nro.both | ตั้ง nro1 และ nro2 ไว้ครบทั้งคู่ | ถ้าขาดเครื่องใด ให้ติดตั้งชุดคอนฟิกใหม่ให้ครบ |
+| conf.nro.pool | ชนิดของ pool เป็น keyed-balance | ห้ามใช้ load-balance ให้รัน ./script-generate ใหม่ |
+| conf.nro.balance_key | ตั้ง Load-Balance-Key ในส่วน pre-proxy แล้ว | รัน ./script-generate ใหม่ |
+| conf.secret.nro | secret ที่ใช้กับ NRO ตรงกันครบทั้งสี่จุด | แก้ NRO_SECRET ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.family | ตระกูลที่อยู่ไอพีสอดคล้องกันทั้ง listen และ NRO | แก้ ADDRESS_FAMILY ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| cert.present | มีไฟล์ใบรับรองของเซิร์ฟเวอร์ | สร้างใบรับรองตามหัวข้อ สร้างไฟล์ Certificate |
+| cert.expiry | วันหมดอายุของใบรับรอง | เหลือไม่ถึง 60 วันให้เตรียมออกใบใหม่ หมดอายุแล้วผู้ใช้ทั้ง realm จะเชื่อมต่อไม่ได้ |
+| cert.chain | ใบรับรองเซิร์ฟเวอร์ออกโดย CA ที่ตั้งไว้ | สร้างใบรับรองใหม่ทั้งชุดจาก CA เดียวกัน |
+| cert.key.password | รหัสผ่านกุญแจตรงกับกุญแจจริง | ถ้าไม่ตรง ผู้ใช้ทั้ง realm จะเชื่อมต่อไม่ได้ ให้ตรวจ SERVER_KEY_PASSWORD ใน site.conf |
+| sec.testuser.removed | ไม่มีบัญชีทดสอบค้างอยู่ในไฟล์ users | ลบบัญชีที่รายงานระบุออกจาก mods-config/files-eduroam/authorize |
+| sec.localhost.disabled | ไม่มี client ที่ยังใช้ secret ตัวอย่าง | เปลี่ยน secret หรือปิด client นั้นใน clients.conf |
+| sec.key.permissions | สิทธิ์ของไฟล์กุญแจส่วนตัว | รัน ./script-fix-permissions |
+| sec.siteconf.permissions | สิทธิ์ของไฟล์ site.conf เป็น 600 | รัน chmod 600 site.conf |
+| nro.reachable.nro1 | nro1 ตอบ Status-Server | ตรวจกฎไฟร์วอลล์ขาออก UDP/1812 และ secret ที่ตั้งไว้ |
+| nro.reachable.nro2 | nro2 ตอบ Status-Server | ก่อนวัน cut-off การไม่ตอบเป็นเรื่องปกติ ยังไม่ต้องทำอะไร |
+| idp.eap.peap | ยืนยันตัวตนจริงด้วย PEAP | ตรวจแหล่งข้อมูลบัญชีผู้ใช้ และดูบรรทัดที่รายงานแจ้ง |
+| idp.eap.ttls | ยืนยันตัวตนจริงด้วย TTLS | ตรวจแหล่งข้อมูลบัญชีผู้ใช้ และดูบรรทัดที่รายงานแจ้ง |
+
+รหัสชุดนี้ใช้คำเดียวกับ IdP Probe ของ eduroam-mon เพื่อให้ผู้ดูแลของสถาบันกับศูนย์กลางเรียกสิ่งเดียวกันด้วยคำเดียวกันเวลาคุยกัน
 
 ## 3) การเชื่อมต่อกับเครื่องให้บริการย่อย (Sub-Realm) ของสถาบัน
 
@@ -1153,7 +1289,7 @@ ln -s ../mods-available/ldap-eduroam
 ```
 cd /etc/freeradius/3.0
 
-bash fix-permissions.sh
+./script-fix-permissions
 
 freeradius -XC
 --------
@@ -1392,7 +1528,7 @@ ln -s ../mods-available/sql-eduroam
 ```
 cd /etc/freeradius/3.0
 
-bash fix-permissions.sh
+./script-fix-permissions
 
 freeradius -XC
 --------
@@ -1709,7 +1845,7 @@ realm nps.uxx.ac.th {
 }
 ```
 
-### แก้ไขไฟล์ sites- available/eduroam
+### แก้ไขไฟล์ sites-available/eduroam
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -1721,25 +1857,27 @@ cd /etc/freeradius/3.0
 nano sites-available/eduroam
 --------
 authorize {
-
-# Change realm to be LOCAL for local user
-if (&Realm && &Realm == "uxx.ac.th") {
-#
-# If user database is on local (file, LDAP,...),
-# uncomment this block
-#
-#update control {
-#	Proxy-To-Realm := LOCAL
-#}
-#
-# - OR -
-# If user database is on NPS, uncomment ...
-#
-update control {
-	Proxy-To-Realm := "nps.uxx.ac.th"
+	...
+	#
+	# Change realm to be LOCAL for local user or others to NRO
+	if (&Realm && &Realm == "uxx.ac.th") {		# [SITE]
+		#
+		# If user database is on local (file, LDAP, MySQL),
+		# uncomment this block
+		#
+		#update control {
+		#	Proxy-To-Realm := LOCAL
+		#}
+		#
+		# - OR -
+		# If user database is on NPS, uncomment this block
+		#
+		update control {
+			Proxy-To-Realm := "nps.uxx.ac.th"	# [SITE]
+		}
+	}
+	...
 }
- 	...
-...
 ```
 
 ### ทดสอบตรวจสอบบัญชีผู้ใช้จาก Microsoft NPS โดยตรง
@@ -2347,7 +2485,7 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 
 ### ใบรับรอง
 
-ดูวันหมดอายุด้วย python3 check.py รายการ cert.expiry ซึ่งขึ้นข้อสังเกตเมื่อเหลืออายุไม่ถึง 60 วัน และขึ้นว่าไม่ผ่านเมื่อหมดอายุแล้ว
+ดูวันหมดอายุด้วย ./script-check รายการ cert.expiry ซึ่งขึ้นข้อสังเกตเมื่อเหลืออายุไม่ถึง 60 วัน และขึ้นว่าไม่ผ่านเมื่อหมดอายุแล้ว
 
 ควรทำบัญชีคุมที่ระบุผู้ออกใบรับรอง วันหมดอายุ และผู้รับผิดชอบการต่ออายุ เพราะอุปกรณ์ของผู้ใช้ตรวจสอบใบรับรองก่อนส่งรหัสผ่าน ใบรับรองที่หมดอายุทำให้ผู้ใช้ทั้ง realm เชื่อมต่อไม่ได้พร้อมกัน
 
@@ -2357,11 +2495,11 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 
 ### การเปลี่ยน secret
 
-shared secret กับ NRO เปลี่ยนที่ site.conf ช่อง NRO_SECRET แล้วรัน python3 generate.py ซึ่งกระจายให้ครบทั้งสี่จุดเอง ต้องนัดเวลากับผู้ดูแล eduroam-TH เพราะต้องเปลี่ยนพร้อมกันทั้งสองฝ่าย ระหว่างที่ค่าไม่ตรงกัน การยืนยันตัวตนข้ามสถาบันจะใช้งานไม่ได้
+shared secret กับ NRO เปลี่ยนที่ site.conf ช่อง NRO_SECRET แล้วรัน ./script-generate ซึ่งกระจายให้ครบทั้งสี่จุดเอง ต้องนัดเวลากับผู้ดูแล eduroam-TH เพราะต้องเปลี่ยนพร้อมกันทั้งสองฝ่าย ระหว่างที่ค่าไม่ตรงกัน การยืนยันตัวตนข้ามสถาบันจะใช้งานไม่ได้
 
 secret ของอุปกรณ์เครือข่ายของสถาบันเปลี่ยนที่ clients-local.conf และต้องเปลี่ยนที่ตัวอุปกรณ์ด้วย
 
-หลังเปลี่ยนทุกครั้งให้รัน bash fix-permissions.sh แล้ว freeradius -XC แล้ว python3 check.py
+หลังเปลี่ยนทุกครั้งให้รัน ./script-fix-permissions แล้ว freeradius -XC แล้ว ./script-check
 
 ### การอัปเกรดชุดคอนฟิกรุ่นใหม่
 
@@ -2377,10 +2515,10 @@ sha256sum -c SHA256SUMS
 
 tar vxfz $VER-freeradius-3-debian-eduroam.tar.gz
 
-python3 generate.py
-bash fix-permissions.sh
+./script-generate
+./script-fix-permissions
 freeradius -XC
-python3 check.py
+./script-check
 ```
 
 การอัปเกรดทับต้นฉบับของชุดคอนฟิก แต่ไม่ทับ site.conf และ clients-local.conf ซึ่งเป็นไฟล์ของสถาบัน จึงไม่ต้องกรอกค่าใหม่
@@ -2414,7 +2552,7 @@ cd /etc/freeradius/3.0/tool
 
 ### แบบฝึกหัดพังของจริง
 
-ให้ผู้สอนทำพังทีละอย่าง แล้วให้ผู้เข้าอบรมใช้ python3 check.py หาและซ่อมเอง
+ให้ผู้สอนทำพังทีละอย่าง แล้วให้ผู้เข้าอบรมใช้ ./script-check หาและซ่อมเอง
 
 | กรณี | ทำพังด้วยการ | รายการที่ควรขึ้นว่าไม่ผ่าน |
 | --- | --- | --- |

@@ -1,0 +1,72 @@
+#!/bin/sh
+#
+# script-fix-permissions -- set correct ownership and permissions on
+#                           /etc/freeradius/3.0
+#
+# [KEEP] Nothing in this file needs to be changed.
+#
+# This replaces the  chown -Rh freerad:freerad /etc/freeradius/3.0  command
+# used in earlier editions of the manual.
+#
+# Why it changed
+#   That command handed the whole tree, private keys included, to the
+#   freerad user, which is the unprivileged user the daemon drops to. The
+#   daemon could then rewrite its own configuration and its own keys, so an
+#   attacker who got into the daemon could change the authentication system
+#   straight away.
+#
+#   The correct arrangement is root as the owner and group freerad with
+#   read access only. The daemon only needs to read the files in this
+#   directory, never to write them. What it does write is
+#   /var/log/freeradius and /var/run/freeradius, which are outside this
+#   directory and are not touched here.
+#
+# Run as root after every configuration change, then run freeradius -XC
+#
+#   cd /etc/freeradius/3.0
+#   ./script-fix-permissions
+#
+set -eu
+
+# Default to the directory this script lives in, which is always the
+# configuration directory. Pass another path as the first argument, for
+# example when testing against a copy.
+SELFDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+D="${1:-$SELFDIR}"
+
+if [ ! -d "$D" ]; then
+	echo "directory $D not found" >&2
+	exit 1
+fi
+
+if ! getent group freerad >/dev/null 2>&1; then
+	echo "group freerad not found. Is the freeradius package installed?" >&2
+	exit 1
+fi
+
+# Owner root, group freerad
+chown -R root:freerad "$D"
+
+# Directories 2750: root may write, group freerad may enter and list,
+# nobody else may enter. The setgid bit makes new files inherit group
+# freerad.
+find "$D" -type d -exec chmod 2750 {} +
+
+# Ordinary files 640: root may write, group freerad may read, nobody else.
+# Files carrying the owner execute bit (certs/bootstrap, the scripts in
+# this directory) are left alone so that they stay runnable.
+find "$D" -type f ! -perm -u+x -exec chmod 640 {} +
+
+# site.conf is stricter than the rest: 600, readable by root only.
+#
+# It holds the NRO shared secret, the key passwords and the database
+# password. At 640 the freerad group could read it, and that is the user
+# the daemon drops to. The daemon never reads this file; only
+# script-generate does, and that runs as root. So there is no reason to
+# let the group read it.
+if [ -f "$D/site.conf" ]; then
+	chmod 600 "$D/site.conf"
+fi
+
+echo "permissions on $D are set"
+echo "next: freeradius -XC"

@@ -93,16 +93,31 @@ def add_para(doc, text, bold=False, mono=False, space_after=6, keep=False):
 
 def emit_runs(p, md):
     """ใส่ข้อความลงย่อหน้า รองรับ **ตัวหนา** และ `โค้ด` ในบรรทัด"""
-    for part in re.split(r"(\*\*[^*]+\*\*|`[^`]+`)", md):
+    for part in re.split(r"(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)", md):
         if not part:
             continue
         if part.startswith("**") and part.endswith("**"):
             r = p.add_run(insert_zwsp(part[2:-2])); style_run(r, bold=True)
         elif part.startswith("`") and part.endswith("`"):
             r = p.add_run(part[1:-1]); style_run(r, mono=True)
+        elif part.startswith("*") and part.endswith("*"):
+            r = p.add_run(insert_zwsp(part[1:-1])); style_run(r); r.italic = True
         else:
             r = p.add_run(insert_zwsp(part)); style_run(r)
     return p
+
+THAI = re.compile(r"[\u0E00-\u0E7F]")
+
+def join_lines(parts):
+    """ต่อบรรทัดเป็นย่อหน้าเดียว ถ้ารอยต่อเป็นอักษรไทยทั้งสองข้างจะไม่แทรกช่องว่าง
+    เพราะภาษาไทยไม่มีช่องว่างระหว่างคำ การแทรกจะทำให้คำขาดกลางคัน"""
+    out = parts[0]
+    for nxt in parts[1:]:
+        if not nxt:
+            continue
+        sep = "" if (out and THAI.match(out[-1]) and THAI.match(nxt[0])) else " "
+        out = out + sep + nxt
+    return out
 
 def add_inline(doc, md, space_after=6):
     p = doc.add_paragraph()
@@ -185,7 +200,9 @@ while i < len(lines):
         i += 1
         buf = []
         while i < len(lines) and lines[i].strip() != FENCE:
-            buf.append(lines[i].rstrip())
+            # แปลงแท็บเป็นช่องว่างทีละ 4 คอลัมน์ เพื่อให้การเยื้องของโค้ด
+            # เท่ากันเสมอใน Word ไม่ขึ้นกับระยะ tab stop ที่ผู้อ่านตั้งไว้
+            buf.append(lines[i].rstrip().expandtabs(4))
             i += 1
         i += 1
         code_count += 1
@@ -274,8 +291,21 @@ while i < len(lines):
         i += 1
         continue
 
-    add_inline(doc, st_l)
+    # บรรทัดเนื้อหาที่ติดกันโดยไม่มีบรรทัดว่างคั่น คือย่อหน้าเดียวกัน
+    buf = [st_l]
     i += 1
+    while i < len(lines):
+        nxt = lines[i]
+        t = nxt.strip()
+        if (not t or t == FENCE or t.startswith("#") or t.startswith("|")
+                or re.match(r"^!\[", t)
+                or re.match(r"^(\s*)([-*+]|\d+[.)])\s", nxt)
+                or re.match(r"^\s{2,}\S", nxt)):
+            break
+        buf.append(t)
+        i += 1
+    add_inline(doc, join_lines(buf))
+    continue
 
 doc.save(OUT)
 print("เขียน %s แล้ว" % OUT)

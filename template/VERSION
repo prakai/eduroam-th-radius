@@ -2,5 +2,5 @@ TEMPLATE_NAME=freeradius-3-debian-eduroam
 TEMPLATE_VERSION=2026-12-13
 TEMPLATE_TARGET=Debian 13 / freeradius 3.2
 TEMPLATE_NRO=nro1+nro2
-TEMPLATE_GENERATOR=generate.py
-TEMPLATE_CHECKER=check.py
+TEMPLATE_GENERATOR=script-generate
+TEMPLATE_CHECKER=script-check

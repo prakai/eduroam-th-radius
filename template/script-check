@@ -1,0 +1,755 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+script-check -- check an eduroam IdP before it goes into service, and
+again whenever something is wrong.
+
+What this replaces
+    The checklist at the end of chapter 2 of the manual, which used to be
+    prose for a person to work through, and a scattering of separate test
+    commands.
+
+Output
+    A report on screen, and one report file that **can be sent straight to
+    the operators**. The file has two parts: one for people to read and one
+    for machines, in key=value form.
+    **No secret value appears in the report.** Secrets are shown as a short
+    fingerprint, enough to tell whether a value matches the one the
+    operators issued, without revealing it.
+
+Check codes
+    conf.*  configuration
+    cert.*  certificates
+    sec.*   security before going into service
+    nro.*   connectivity to the eduroam-TH NRO
+    idp.*   real EAP authentication
+    tmpl.*  template version
+
+    These codes deliberately use the same vocabulary as the eduroam-mon
+    IdP Probe, so that a site operator and the central monitoring describe
+    the same thing with the same word.
+
+Usage
+    ./script-check                        local checks only, no network
+    ./script-check --network              also check connectivity to the NRO
+    ./script-check --user u@realm         test EAP with a real account
+                                           (password is asked for, or set
+                                            EDUROAM_TEST_PASSWORD)
+    ./script-check --local-secret SECRET  secret of the client used to test
+    ./script-check --confdir DIR          configuration directory
+    ./script-check --report PATH          where to write the report file
+"""
+
+import getpass
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+PASS, FAIL, WARN, SKIP = "PASS", "FAIL", "WARN", "SKIP"
+LABEL = {PASS: "PASS", FAIL: "FAIL", WARN: "WARN", SKIP: "SKIP"}
+
+NRO1_IP = "202.28.112.6"
+NRO2_IP = "202.28.197.6"
+
+# nro2 is not in service until the cut-off date. Until then, failing to
+# reach it is a warning, not an error.
+# **After the cut-off, set this to False so that it is reported as a failure.**
+NRO2_IN_GRACE = True
+
+results = []
+
+
+def add(cid, status, msg, detail=""):
+    results.append({"id": cid, "status": status, "msg": msg, "detail": detail})
+
+
+def fingerprint(value):
+    """Short fingerprint of a secret, to compare values without revealing them."""
+    if not value:
+        return "-"
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:8]
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def active_lines(text):
+    """Return every non-comment line with its line number."""
+    out = []
+    for n, line in enumerate(text.split("\n"), 1):
+        if line.strip().startswith("#") or not line.strip():
+            continue
+        out.append((n, line))
+    return out
+
+
+def no_comment(text):
+    return "\n".join(l for _, l in active_lines(text))
+
+
+def value_of(text, key):
+    """Return the value of the first occurrence of a key on a non-comment line."""
+    pat = re.compile(r"^[ \t]*%s[ \t]*=[ \t]*(.+?)[ \t]*(?:#.*)?$" % re.escape(key))
+    for _, line in active_lines(text):
+        m = pat.match(line)
+        if m:
+            return m.group(1).strip().strip('"').strip("'")
+    return None
+
+
+def run(cmd, env=None, timeout=60, stdin_data=None):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                           env=env, input=stdin_data)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except FileNotFoundError:
+        return 127, "command %s not found" % cmd[0]
+    except subprocess.TimeoutExpired:
+        return 124, "command %s timed out" % cmd[0]
+
+
+# ------------------------------------------------------------------ tmpl
+
+def check_template(cd, info):
+    ver = read(os.path.join(cd, "VERSION"))
+    if not ver:
+        add("tmpl.version", WARN,
+            "VERSION file not found, so the template version is unknown",
+            "When you ask for help, the operators cannot tell which version to compare against")
+        return
+    for line in ver.split("\n"):
+        if "=" in line:
+            k, v = line.split("=", 1)
+            info["template." + k.strip().replace("TEMPLATE_", "").lower()] = v.strip()
+    add("tmpl.version", PASS,
+        "template version %s" % info.get("template.version", "unknown"))
+
+
+# ------------------------------------------------------------------ conf
+
+def freeradius_binary():
+    for name in ("freeradius", "radiusd"):
+        if shutil.which(name):
+            return name
+    return None
+
+
+def check_syntax(cd, info):
+    binary = freeradius_binary()
+    if not binary:
+        add("conf.syntax", SKIP, "the freeradius command is not installed on this machine")
+        return
+    rc, out = run([binary, "-XC", "-d", cd], timeout=180)
+    m = re.search(r"FreeRADIUS Version ([0-9.]+)", out)
+    if m:
+        info["freeradius.version"] = m.group(1)
+    if "Configuration appears to be OK" in out:
+        add("conf.syntax", PASS, "freeradius -XC passed")
+    else:
+        tail = [l for l in out.split("\n") if l.strip()][-6:]
+        add("conf.syntax", FAIL, "freeradius -XC failed",
+            "\n".join(tail))
+
+
+def detect_realm(cd, site):
+    if site.get("REALM"):
+        return site["REALM"]
+    proxy = read(os.path.join(cd, "proxy-eduroam.conf"))
+    if proxy:
+        for _, line in active_lines(proxy):
+            m = re.match(r"^realm\s+([a-z0-9][a-z0-9.-]*)\s*\{", line)
+            if m and not m.group(1).startswith("~"):
+                return m.group(1)
+    return None
+
+
+def check_realm_consistency(cd, realm, info):
+    if not realm:
+        add("conf.realm.consistent", SKIP,
+            "cannot determine the site realm, so consistency cannot be checked")
+        return
+    esc = realm.replace(".", "\\.")
+    info["site.realm"] = realm
+
+    expect = [
+        ("proxy-eduroam.conf", "realm %s {" % realm, "realm block of this site"),
+        ("proxy-eduroam.conf", "realm ~.%s {" % realm, "realm block for sub-realms"),
+        (os.path.join("sites-available", "eduroam"),
+         '&Realm == "%s"' % realm, "realm condition in authorize"),
+        (os.path.join("sites-available", "eduroam"),
+         "/\\.%s$/" % esc, "sub-realm regular expression"),
+        ("eduroam-realm-checks.conf", "%s$/i" % esc,
+         "regular expression gating the consumer-domain list"),
+    ]
+    missing = []
+    for fname, needle, what in expect:
+        text = read(os.path.join(cd, fname))
+        if text is None:
+            missing.append("%s (file %s not found)" % (what, fname))
+        elif needle not in no_comment(text):
+            missing.append("%s in file %s" % (what, fname))
+
+    if missing:
+        add("conf.realm.consistent", FAIL,
+            "realm %s is not yet written in every place it must match, %d missing"
+            % (realm, len(missing)),
+            "\n".join("  - " + m for m in missing))
+    else:
+        add("conf.realm.consistent", PASS,
+            "realm %s matches in all 5 places in the configuration" % realm)
+
+    # emailAddress in the certificate files
+    bad = []
+    for f in ("ca.cnf", "server.cnf", "client.cnf"):
+        text = read(os.path.join(cd, "certs", f))
+        if text is None:
+            continue
+        found = False
+        for line in text.split("\n"):
+            if re.match(r"^emailAddress\s*=", line.strip()):
+                val = line.split("=", 1)[1].strip()
+                if val.endswith("@" + realm):
+                    found = True
+        if not found:
+            bad.append(f)
+    if bad:
+        add("conf.realm.certs", WARN,
+            "emailAddress in the certificate files does not end with @%s" % realm,
+            "files " + ", ".join(bad))
+    else:
+        add("conf.realm.certs", PASS,
+            "emailAddress in the certificate files ends with @%s" % realm)
+
+
+def check_operator_name(cd, realm):
+    site = read(os.path.join(cd, "sites-available", "eduroam"))
+    if site is None:
+        add("conf.operator_name", SKIP, "sites-available/eduroam not found")
+        return
+    found = None
+    for _, line in active_lines(site):
+        m = re.search(r'Operator-Name\s*:=\s*"([^"]*)"', line)
+        if m:
+            found = m.group(1)
+    if found is None:
+        add("conf.operator_name", FAIL,
+            "Operator-Name is not set in the pre-proxy section",
+            "the NRO uses it to tell which site a request came from")
+    elif realm and found == "1" + realm:
+        add("conf.operator_name", PASS, "Operator-Name is %s" % found)
+    else:
+        add("conf.operator_name", FAIL,
+            "Operator-Name is %s but should be 1%s" % (found, realm or "<realm>"),
+            "it must be the digit 1 immediately followed by the realm, with no dot or space between")
+
+
+def check_nro_pool(cd):
+    proxy = read(os.path.join(cd, "proxy-eduroam.conf"))
+    site = read(os.path.join(cd, "sites-available", "eduroam"))
+    clients = read(os.path.join(cd, "clients-eduroam.conf"))
+    if proxy is None:
+        add("conf.nro.pool", SKIP, "proxy-eduroam.conf not found")
+        return
+    body = no_comment(proxy)
+
+    homes = re.findall(r"home_server\s+(eduroam-th-[12])\s*\{", body)
+    pool = re.search(r"home_server_pool\s+eduroam-th\s*\{(.*?)\n\}", body, re.S)
+    members = re.findall(r"home_server\s*=\s*(\S+)", pool.group(1)) if pool else []
+    ptype = value_of(pool.group(1), "type") if pool else None
+
+    problems = []
+    for name in ("eduroam-th-1", "eduroam-th-2"):
+        if name not in homes:
+            problems.append("home_server %s is not defined" % name)
+        if name not in members:
+            problems.append("%s is not in the eduroam-th pool" % name)
+    if clients:
+        cbody = no_comment(clients)
+        for name in ("eduroam-th-1", "eduroam-th-2"):
+            if ("client %s {" % name) not in cbody:
+                problems.append("client %s is not declared" % name)
+
+    if problems:
+        add("conf.nro.both", FAIL,
+            "nro1 and nro2 are not both configured",
+            "\n".join("  - " + p for p in problems)
+            + "\n  With only one of them configured, your own users roaming elsewhere"
+              "\n  will fail to connect some of the time, which is hard to diagnose.")
+    else:
+        add("conf.nro.both", PASS, "nro1 and nro2 are both configured")
+
+    if ptype == "keyed-balance":
+        add("conf.nro.pool", PASS, "the eduroam-th pool is of type keyed-balance")
+    elif ptype == "load-balance":
+        add("conf.nro.pool", FAIL,
+            "the eduroam-th pool is of type load-balance",
+            "load-balance spreads individual packets, so packets of one EAP\n"
+            "conversation reach different servers and authentication fails at\n"
+            "random. Change it to keyed-balance.")
+    elif ptype:
+        add("conf.nro.pool", WARN,
+            "the eduroam-th pool is of type %s, not keyed-balance" % ptype)
+    else:
+        add("conf.nro.pool", FAIL, "the type of the eduroam-th pool was not found")
+
+    if site and "Load-Balance-Key" in no_comment(site):
+        add("conf.nro.balance_key", PASS,
+            "Load-Balance-Key is set in the pre-proxy section")
+    elif ptype == "keyed-balance":
+        add("conf.nro.balance_key", FAIL,
+            "the pool is keyed-balance but Load-Balance-Key is not set",
+            "without it, keyed-balance behaves like load-balance and EAP\n"
+            "fails at random")
+    else:
+        add("conf.nro.balance_key", SKIP, "the pool is not keyed-balance")
+
+
+def check_nro_secret(cd, info):
+    secs = []
+    for fname in ("proxy-eduroam.conf", "clients-eduroam.conf"):
+        text = read(os.path.join(cd, fname))
+        if text is None:
+            continue
+        body = no_comment(text)
+        for block in re.finditer(r"(?:home_server|client)\s+eduroam-th-[12]\s*\{(.*?)\n\}",
+                                 body, re.S):
+            v = value_of(block.group(1), "secret")
+            if v:
+                secs.append(v)
+    if not secs:
+        add("conf.secret.nro", SKIP, "the NRO secret was not found in the configuration")
+        return
+    info["nro.secret.fingerprint"] = fingerprint(secs[0])
+    info["nro.secret.length"] = str(len(secs[0]))
+    if "XXXXXXXXXXXXXXXX" in secs:
+        add("conf.secret.nro", FAIL,
+            "the NRO secret is still the example value XXXXXXXXXXXXXXXX")
+    elif len(set(secs)) != 1:
+        add("conf.secret.nro", FAIL,
+            "the NRO secret is not identical in all %d places" % len(secs),
+            "nro1 and nro2 must use the same value, and proxy-eduroam.conf\n"
+            "must match clients-eduroam.conf")
+    elif len(secs) < 4:
+        add("conf.secret.nro", WARN,
+            "the NRO secret was found in only %d places, there should be 4" % len(secs))
+    elif len(secs[0]) < 12:
+        add("conf.secret.nro", WARN,
+            "the NRO secret is %d characters long, which is too short" % len(secs[0]))
+    else:
+        add("conf.secret.nro", PASS,
+            "the NRO secret is identical in all 4 places, fingerprint %s"
+            % info["nro.secret.fingerprint"])
+
+
+def check_family(cd, info):
+    site = read(os.path.join(cd, "sites-available", "eduroam"))
+    proxy = read(os.path.join(cd, "proxy-eduroam.conf"))
+    if site is None or proxy is None:
+        add("conf.family", SKIP, "the files needed to check the address family were not found")
+        return
+    sbody = no_comment(site)
+    v4 = "ipv4addr" in sbody
+    v6 = "ipv6addr" in sbody
+    if v4 and v6:
+        add("conf.family", WARN,
+            "the listen blocks enable both IPv4 and IPv6",
+            "within one listen block freeradius uses only the first address and\n"
+            "silently ignores the other family. Check that they really are two separate blocks.")
+        fam = "both families"
+    elif v6:
+        fam = "ipv6"
+    elif v4:
+        fam = "ipv4"
+    else:
+        add("conf.family", FAIL, "no listening address was found in the listen blocks")
+        return
+    info["site.address_family"] = fam
+
+    pbody = no_comment(proxy)
+    nro_v4 = NRO1_IP in pbody
+    nro_v6 = "2001:3c8:e100:1024::6" in pbody
+    if fam == "ipv4" and nro_v4 and not nro_v6:
+        add("conf.family", PASS, "IPv4 is used consistently in both listen and the NRO settings")
+    elif fam == "ipv6" and nro_v6 and not nro_v4:
+        add("conf.family", PASS, "IPv6 is used consistently in both listen and the NRO settings")
+    elif fam == "both families":
+        pass
+    else:
+        add("conf.family", FAIL,
+            "address families disagree: listen uses %s but the NRO is configured as %s"
+            % (fam, "IPv4" if nro_v4 else "IPv6"),
+            "requests will not reach the NRO, or its replies will not reach this machine")
+
+
+# ------------------------------------------------------------------ cert
+
+def check_certs(cd, info):
+    certs = os.path.join(cd, "certs")
+    server = os.path.join(certs, "server.pem")
+    ca = os.path.join(certs, "ca.pem")
+    if not os.path.exists(server):
+        add("cert.present", FAIL,
+            "certs/server.pem not found, so EAP authentication cannot work yet",
+            "create it under certs as described in the manual")
+        return
+    add("cert.present", PASS, "certs/server.pem is present")
+
+    # Expiry date
+    rc, out = run(["openssl", "x509", "-in", server, "-noout",
+                   "-enddate", "-subject", "-issuer"])
+    if rc != 0:
+        add("cert.expiry", WARN, "the certificate could not be read", out.strip()[:300])
+    else:
+        m = re.search(r"notAfter=(.+)", out)
+        subj = re.search(r"subject=(.+)", out)
+        issuer = re.search(r"issuer=(.+)", out)
+        if subj:
+            info["cert.subject"] = subj.group(1).strip()
+        if issuer:
+            info["cert.issuer"] = issuer.group(1).strip()
+        if m:
+            info["cert.notafter"] = m.group(1).strip()
+            rc2, out2 = run(["openssl", "x509", "-in", server, "-noout",
+                             "-checkend", "0"])
+            if rc2 != 0:
+                add("cert.expiry", FAIL,
+                    "the certificate has expired (%s)" % m.group(1).strip(),
+                    "every user of the realm will fail to connect")
+            else:
+                rc3, _ = run(["openssl", "x509", "-in", server, "-noout",
+                              "-checkend", str(60 * 86400)])
+                if rc3 != 0:
+                    add("cert.expiry", WARN,
+                        "the certificate expires within 60 days (%s)" % m.group(1).strip())
+                else:
+                    add("cert.expiry", PASS,
+                        "the certificate is still valid (until %s)" % m.group(1).strip())
+
+    # Issuer matches ca.pem
+    if os.path.exists(ca):
+        rc, out = run(["openssl", "verify", "-CAfile", ca, server])
+        if rc == 0:
+            add("cert.chain", PASS, "the server certificate was issued by ca.pem")
+        else:
+            add("cert.chain", FAIL,
+                "the server certificate was not issued by the configured ca.pem",
+                out.strip()[:300] +
+                "\nDevices that trust this CA will refuse the server.")
+    else:
+        add("cert.chain", WARN, "certs/ca.pem not found")
+
+    # Key password matches the actual key
+    eap = read(os.path.join(cd, "mods-available", "eap-eduroam"))
+    pw = value_of(eap, "private_key_password") if eap else None
+    if not pw:
+        add("cert.key.password", SKIP,
+            "private_key_password not found in mods-available/eap-eduroam")
+    elif pw.startswith("CHANGE-ME"):
+        add("cert.key.password", FAIL,
+            "private_key_password is still the example value")
+    else:
+        env = dict(os.environ)
+        env["EDUROAM_KEYPW"] = pw
+        rc, out = run(["openssl", "pkey", "-in", server,
+                       "-passin", "env:EDUROAM_KEYPW", "-noout"], env=env)
+        info["cert.key.password.fingerprint"] = fingerprint(pw)
+        if rc == 0:
+            add("cert.key.password", PASS,
+                "the key password in eap-eduroam unlocks the key in server.pem")
+        else:
+            add("cert.key.password", FAIL,
+                "the key password in eap-eduroam does not unlock the key in server.pem",
+                "the value in mods-available/eap-eduroam must match the output_password\n"
+                "used when the certificate was created in certs/server.cnf.\n"
+                "Users see this as the whole realm failing to connect.")
+
+
+# ------------------------------------------------------------------- sec
+
+def check_security(cd, info):
+    # Test accounts left in the users file
+    auth = os.path.join(cd, "mods-config", "files-eduroam", "authorize")
+    text = read(auth)
+    if text is None:
+        add("sec.testuser.removed", SKIP, "the users file of the files module was not found")
+    else:
+        users = [(n, l) for n, l in active_lines(text)
+                 if re.search(r"(Cleartext-Password|NT-Password|Password)\s*:?=", l)]
+        if users:
+            add("sec.testuser.removed", FAIL,
+                "%d account(s) are still present in the users file" % len(users),
+                "\n".join("  line %d  %s" % (n, l.split()[0]) for n, l in users)
+                + "\n  This file is for testing. Remove them before going into service.")
+        else:
+            add("sec.testuser.removed", PASS, "no test account is left in the users file")
+
+    # localhost client still using the example secret
+    found_weak = []
+    for fname in ("clients.conf", "clients-eduroam.conf", "clients-local.conf"):
+        text = read(os.path.join(cd, fname))
+        if text is None:
+            continue
+        body = no_comment(text)
+        for block in re.finditer(r"client\s+(\S+)\s*\{(.*?)\n\}", body, re.S):
+            name, inner = block.group(1), block.group(2)
+            sec = value_of(inner, "secret")
+            if sec in ("testing123", "CHANGE-ME", "XXXXXXXXXXXXXXXX"):
+                found_weak.append("%s in file %s" % (name, fname))
+    if found_weak:
+        add("sec.localhost.disabled", FAIL,
+            "%d client(s) still use an example secret" % len(found_weak),
+            "\n".join("  - " + f for f in found_weak)
+            + "\n  Anyone able to send a request from that address can probe this server.")
+    else:
+        add("sec.localhost.disabled", PASS,
+            "no client is left using an example secret")
+
+    # Permissions on the private key
+    server = os.path.join(cd, "certs", "server.pem")
+    if os.path.exists(server):
+        st = os.stat(server)
+        mode = st.st_mode & 0o777
+        info["cert.key.mode"] = oct(mode)
+        if mode & 0o004:
+            add("sec.key.permissions", FAIL,
+                "certs/server.pem is world readable (%s)" % oct(mode),
+                "it holds the server private key. Run  ./script-fix-permissions")
+        elif mode & 0o070 and mode & 0o007 == 0:
+            add("sec.key.permissions", PASS,
+                "permissions on certs/server.pem are correct (%s)" % oct(mode))
+        else:
+            add("sec.key.permissions", WARN,
+                "permissions on certs/server.pem are %s, please review" % oct(mode))
+
+    # Permissions on site.conf
+    sc = os.path.join(cd, "site.conf")
+    if os.path.exists(sc):
+        mode = os.stat(sc).st_mode & 0o777
+        if mode & 0o077:
+            add("sec.siteconf.permissions", FAIL,
+                "site.conf holds secrets but its mode is %s" % oct(mode),
+                "run  chmod 600 site.conf")
+        else:
+            add("sec.siteconf.permissions", PASS, "permissions on site.conf are correct")
+    else:
+        add("sec.siteconf.permissions", SKIP, "site.conf not found")
+
+
+# ------------------------------------------------------------------- nro
+
+def check_nro_reachable(cd, local_secret, do_network):
+    if not do_network:
+        add("nro.reachable.nro1", SKIP,
+            "network not checked. Use --network to test connectivity to the NRO.")
+        add("nro.reachable.nro2", SKIP, "network not checked")
+        return
+    if not shutil.which("radclient"):
+        add("nro.reachable.nro1", SKIP, "the radclient command was not found")
+        add("nro.reachable.nro2", SKIP, "the radclient command was not found")
+        return
+
+    proxy = read(os.path.join(cd, "proxy-eduroam.conf"))
+    secret = None
+    if proxy:
+        body = no_comment(proxy)
+        m = re.search(r"home_server\s+eduroam-th-1\s*\{(.*?)\n\}", body, re.S)
+        if m:
+            secret = value_of(m.group(1), "secret")
+    if not secret or secret == "XXXXXXXXXXXXXXXX":
+        add("nro.reachable.nro1", SKIP, "no NRO secret is configured, so this cannot be tested")
+        add("nro.reachable.nro2", SKIP, "no NRO secret is configured")
+        return
+
+    for cid, ip, name in (("nro.reachable.nro1", NRO1_IP, "nro1"),
+                          ("nro.reachable.nro2", NRO2_IP, "nro2")):
+        rc, out = run(["radclient", "-t", "4", "-r", "1",
+                       "%s:1812" % ip, "status", secret],
+                      stdin_data="Message-Authenticator = 0x00\n", timeout=30)
+        if "Received Access-Accept" in out or "Received Status" in out or rc == 0:
+            add(cid, PASS, "%s answered Status-Server" % name)
+        elif cid.endswith("nro2") and NRO2_IN_GRACE:
+            add(cid, WARN,
+                "%s does not answer yet, which is expected before the cut-off date" % name,
+                "nro2 has just been added and enters service after the cut-off.\n"
+                "Nothing needs to be done until then.")
+        else:
+            add(cid, FAIL,
+                "%s did not answer Status-Server" % name,
+                "check the outbound UDP/1812 firewall rule and the configured secret")
+
+
+# ------------------------------------------------------------------- idp
+
+def check_eap(cd, user, password, local_secret):
+    tool = os.path.join(cd, "tool", "rad_eap_test")
+    have_tool = os.path.exists(tool)
+    have_eapol = shutil.which("eapol_test")
+    if not user:
+        for cid, meth in (("idp.eap.peap", "PEAP"), ("idp.eap.ttls", "TTLS")):
+            add(cid, SKIP,
+                "no test account given. Use --user u@realm to test %s." % meth)
+        return
+    if not (have_tool or have_eapol):
+        for cid in ("idp.eap.peap", "idp.eap.ttls"):
+            add(cid, SKIP, "neither tool/rad_eap_test nor eapol_test was found")
+        return
+    if not password:
+        for cid in ("idp.eap.peap", "idp.eap.ttls"):
+            add(cid, SKIP, "no password was given for the test account")
+        return
+
+    realm = user.split("@", 1)[1] if "@" in user else ""
+    anon = "anonymous@" + realm if realm else user
+    for cid, eap, meth in (("idp.eap.peap", "PEAP", "PEAP-MSCHAPv2"),
+                           ("idp.eap.ttls", "TTLS", "TTLS-MSCHAPv2")):
+        cmd = [tool if have_tool else "eapol_test"]
+        if have_tool:
+            cmd += ["-H", "127.0.0.1", "-P", "1812", "-S", local_secret,
+                    "-u", user, "-A", anon, "-p", password,
+                    "-m", "IEEE8021X", "-s", "eduroam", "-e", eap,
+                    "-2", "MSCHAPV2"]
+        else:
+            add(cid, SKIP, "only eapol_test is available, and it needs a configuration file first. "
+                           "Use tool/rad_eap_test as described in the manual.")
+            continue
+        rc, out = run(cmd, timeout=40)
+        if "SUCCESS" in out.upper() or rc == 0:
+            add(cid, PASS, "authentication with %s succeeded" % meth)
+        else:
+            tail = [l for l in out.split("\n") if l.strip()][-4:]
+            add(cid, FAIL, "authentication with %s failed" % meth,
+                "\n".join(tail))
+
+
+# ----------------------------------------------------------------- report
+
+def build_report(info, mode):
+    counts = {PASS: 0, FAIL: 0, WARN: 0, SKIP: 0}
+    for r in results:
+        counts[r["status"]] += 1
+
+    lines = []
+    lines.append("eduroam Identity Provider check report")
+    lines.append("=" * 60)
+    lines.append("Realm             %s" % info.get("site.realm", "unknown"))
+    lines.append("Date              %s" % time.strftime("%Y-%m-%d %H:%M:%S %z"))
+    lines.append("Template version  %s" % info.get("template.version", "unknown"))
+    lines.append("freeradius        %s" % info.get("freeradius.version", "unknown"))
+    lines.append("Address family    %s" % info.get("site.address_family", "unknown"))
+    lines.append("Mode              %s" % mode)
+    lines.append("")
+    lines.append("Summary   PASS %d   FAIL %d   WARN %d   SKIP %d"
+                 % (counts[PASS], counts[FAIL], counts[WARN], counts[SKIP]))
+
+    for status in (FAIL, WARN, PASS, SKIP):
+        group = [r for r in results if r["status"] == status]
+        if not group:
+            continue
+        lines.append("")
+        lines.append("-" * 60)
+        lines.append(LABEL[status])
+        lines.append("-" * 60)
+        for r in group:
+            lines.append("  %-26s %s" % (r["id"], r["msg"]))
+            if r["detail"] and status in (FAIL, WARN):
+                for d in r["detail"].split("\n"):
+                    lines.append("      %s" % d)
+
+    lines.append("")
+    lines.append("-" * 60)
+    lines.append("Section for the operators -- machine readable")
+    lines.append("No secret value appears here. Secrets are shown as short fingerprints only.")
+    lines.append("-" * 60)
+    lines.append("report.version=1")
+    lines.append("report.generated=%s" % time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+    lines.append("report.mode=%s" % ("network" if "network" in mode else "local"))
+    for k in sorted(info):
+        lines.append("%s=%s" % (k, info[k]))
+    for r in results:
+        lines.append("check.%s=%s" % (r["id"], r["status"]))
+    lines.append("summary.pass=%d" % counts[PASS])
+    lines.append("summary.fail=%d" % counts[FAIL])
+    lines.append("summary.warn=%d" % counts[WARN])
+    lines.append("summary.skip=%d" % counts[SKIP])
+    return "\n".join(lines) + "\n", counts
+
+
+def main():
+    args = sys.argv[1:]
+
+    def opt(name, default=None):
+        if name in args:
+            i = args.index(name)
+            if i + 1 < len(args):
+                return args[i + 1]
+        return default
+
+    cd = opt("--confdir", "/etc/freeradius/3.0")
+    do_network = "--network" in args
+    user = opt("--user")
+    local_secret = opt("--local-secret", "testing123")
+    report_path = opt("--report")
+
+    if not os.path.isdir(cd):
+        print("configuration directory %s not found" % cd)
+        sys.exit(2)
+
+    password = os.environ.get("EDUROAM_TEST_PASSWORD")
+    if user and not password and sys.stdin.isatty():
+        password = getpass.getpass("Password for %s: " % user)
+
+    site = {}
+    sc = read(os.path.join(cd, "site.conf"))
+    if sc:
+        for line in sc.split("\n"):
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                site[k.strip()] = v.strip().strip('"').strip("'")
+
+    info = {}
+    check_template(cd, info)
+    check_syntax(cd, info)
+    realm = detect_realm(cd, site)
+    check_realm_consistency(cd, realm, info)
+    check_operator_name(cd, realm)
+    check_nro_pool(cd)
+    check_nro_secret(cd, info)
+    check_family(cd, info)
+    check_certs(cd, info)
+    check_security(cd, info)
+    check_nro_reachable(cd, local_secret, do_network)
+    check_eap(cd, user, password, local_secret)
+
+    mode = "local and network" if do_network else "local only"
+    text, counts = build_report(info, mode)
+    print(text)
+
+    if not report_path:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        rname = "eduroam-check-%s-%s.txt" % (
+            (info.get("site.realm") or "unknown").replace(".", "-"), stamp)
+        report_path = os.path.join("/root", rname)
+    try:
+        with open(report_path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.chmod(report_path, 0o600)
+        print("report written to %s" % report_path)
+        print("send this file to the operators when you need help")
+    except OSError as exc:
+        print("could not write the report file: %s" % exc)
+
+    sys.exit(1 if counts[FAIL] else 0)
+
+
+if __name__ == "__main__":
+    main()

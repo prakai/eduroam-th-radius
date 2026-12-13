@@ -1,83 +1,86 @@
 #
-# site.conf -- ค่าของสถาบัน ไฟล์เดียวที่ต้องกรอก
+# site.conf -- the only file you need to fill in
 #
 #######################################################################
 #
-# วิธีใช้
+# How to use
 #
 #   cp site.conf.example site.conf
 #   chmod 600 site.conf
 #   nano site.conf
-#   python3 generate.py
-#   bash fix-permissions.sh
+#   ./script-generate
+#   ./script-fix-permissions
 #   freeradius -XC
 #
-# ไฟล์นี้มีความลับอยู่ข้างใน
+# This file contains secrets
 #
-#   **ต้องตั้งสิทธิ์เป็น 600 และห้ามนำขึ้น git, Google Drive หรือที่เก็บร่วม**
-#   generate.py จะเตือนถ้าสิทธิ์กว้างเกินไป
+#   **Set mode 600. Never put it in git, Google Drive or any shared storage.**
+#   script-generate warns you if the permissions are too wide.
 #
-# ไฟล์นี้เป็นของสถาบัน การอัปเกรด template รุ่นถัดไปจะไม่ทับ
-# (ไฟล์ที่ถูกทับคือ site.conf.example ไม่ใช่ site.conf)
+# This file belongs to your site. Upgrading to a newer template will not
+# overwrite it (the upgrade replaces site.conf.example, not site.conf).
 #
-# รูปแบบคือ KEY=value หนึ่งบรรทัดหนึ่งค่า ค่าที่มีช่องว่างให้ครอบด้วยเครื่องหมายคำพูด
+# Format is KEY=value, one value per line. Quote any value containing a space.
 #
 #######################################################################
 
 #----------------------------------------------------------------------
-# 1. บทบาทของเครื่องนี้
+# 1. Role of this server
 #----------------------------------------------------------------------
 
-# main = เซิร์ฟเวอร์ของ realm หลักของสถาบัน ซึ่งเชื่อมกับ eduroam-TH NRO
-# sub  = เซิร์ฟเวอร์ของ sub-realm ภายในสถาบัน ซึ่งเชื่อมกับเซิร์ฟเวอร์ realm หลัก
+# main = server for your site's main realm, peering with the eduroam-TH NRO
+# sub  = server for a sub-realm inside your site, peering with the main server
 ROLE=main
 
 #----------------------------------------------------------------------
-# 2. realm
+# 2. Realm
 #----------------------------------------------------------------------
 
-# realm ของเครื่องนี้ เช่น uxx.ac.th
-# ถ้า ROLE=sub ให้ใส่ realm ของ sub เช่น abc.uxx.ac.th
+# Realm served by this machine, for example uxx.ac.th
+# With ROLE=sub, use the sub-realm here, for example abc.uxx.ac.th
 REALM=uxx.ac.th
 
-# ใช้เมื่อ ROLE=sub เท่านั้น คือ realm หลักของสถาบัน
+# ROLE=sub only: the main realm of your site
 PARENT_REALM=
 
-# ใช้เมื่อ ROLE=sub เท่านั้น คือที่อยู่และ secret ของเซิร์ฟเวอร์ realm หลัก
+# ROLE=sub only: address and shared secret of the main realm server
 PARENT_IP=
 PARENT_SECRET=
 
 #----------------------------------------------------------------------
-# 3. ตระกูลที่อยู่ไอพี
+# 3. IP address family
 #----------------------------------------------------------------------
 
-# ipv4 หรือ ipv6 เลือกอย่างใดอย่างหนึ่ง
+# ipv4 or ipv6, pick one
 #
-# ตัวสร้างจะเปิดบล็อก listen, home_server และ client ของตระกูลที่เลือก
-# และปิดของอีกตระกูลให้สอดคล้องกันทุกไฟล์
+# The generator enables the listen, home_server and client blocks of the
+# family you choose and disables the other family in every file, so the
+# whole configuration stays consistent.
 #
-# หมายเหตุ ขณะจัดทำ template ฉบับนี้ IPv6 ของ nro2 ยังใช้งานไม่ได้
-# ถ้าเลือก ipv6 ให้ยืนยันสถานะกับผู้ดูแล eduroam-TH ก่อน
+# Note: when this template was built, IPv6 on nro2 was not yet in service.
+# If you choose ipv6, confirm its status with the eduroam-TH operators first.
 ADDRESS_FAMILY=ipv4
 
 #----------------------------------------------------------------------
-# 4. การเชื่อมต่อกับ eduroam-TH NRO (ใช้เมื่อ ROLE=main)
+# 4. Peering with the eduroam-TH NRO (ROLE=main only)
 #----------------------------------------------------------------------
 
-# shared secret ที่ขอจากผู้ดูแล eduroam-TH
-# ใช้ค่าเดียวกันทั้ง nro1 และ nro2 ตัวสร้างจะกระจายไปให้ครบทั้งสี่จุด
+# Shared secret issued by the eduroam-TH operators.
+# The same value is used for both nro1 and nro2. The generator copies it
+# into all four places that need it.
 NRO_SECRET=
 
 #----------------------------------------------------------------------
-# 5. ใบรับรองสำหรับ EAP
+# 5. EAP certificates
 #----------------------------------------------------------------------
 
-# รหัสผ่านกุญแจ สุ่มด้วย  openssl rand -hex 12
-# ตัวสร้างจะใส่ให้ครบทั้งใน certs/*.cnf และ mods-available/eap-eduroam
+# Key passwords. Generate one with:  openssl rand -hex 12
+# The generator writes them into certs/*.cnf and mods-available/eap-eduroam
+# so that all three places match.
 CA_KEY_PASSWORD=
 SERVER_KEY_PASSWORD=
 
-# ข้อมูลที่ปรากฏในใบรับรอง
+# Distinguished name shown in the certificates
 ORG_NAME="XX University"
 ORG_EMAIL=eduroam@uxx.ac.th
 COUNTRY=TH
@@ -86,49 +89,53 @@ LOCALITY=-
 CA_CN="UXX Wi-Fi Certificate Authority"
 SERVER_CN="UXX Wi-Fi Certificate"
 
-# **สำคัญเมื่อ realm นี้มีเซิร์ฟเวอร์มากกว่าหนึ่งเครื่อง**
-# ทุกเครื่องต้องใช้ใบรับรองใบเดียวกัน ห้ามรัน certs/bootstrap แยกบนแต่ละเครื่อง
-# ให้สร้างบนเครื่องแรก แล้วสำเนาไดเร็กทอรี่ certs ไปเครื่องที่เหลือ
-# พร้อมใช้ site.conf ที่มีค่าเหมือนกัน
+# **Important when this realm has more than one server**
+# Every server of the realm must present the same certificate and the same
+# key. Do not run certs/bootstrap on each machine: that produces different
+# certificates. Create them on the first server, then copy certs/server.pem
+# and certs/ca.pem to the others and use an identical site.conf.
+# Those two files are all that mods-available/eap-eduroam reads. Keep
+# certs/ca.key and certs/passwords.mk on the first server only.
 
 #----------------------------------------------------------------------
-# 6. secret ของ status server
+# 6. Status server secret
 #----------------------------------------------------------------------
 
-# เว้นว่างไว้ได้ ตัวสร้างจะสุ่มให้ครั้งแรก และจะคงค่าเดิมไว้เมื่อรันซ้ำ
-# ถ้าต้องการกำหนดเอง ให้ใส่ค่าที่นี่
+# May be left empty. The generator picks a random value the first time and
+# keeps it on later runs. Set a value here only if you want to choose it.
 STATUS_SECRET=
 
 #----------------------------------------------------------------------
-# 7. แหล่งข้อมูลผู้ใช้
+# 7. User account source
 #----------------------------------------------------------------------
 
-# files = ไฟล์ users สำหรับทดสอบเท่านั้น
-# ldap  = LDAP หรือ Active Directory ผ่าน LDAP
-# sql   = MySQL หรือ MariaDB
+# files = the users file, for testing only
+# ldap  = LDAP, or Active Directory over LDAP
+# sql   = MySQL or MariaDB
 # nps   = Microsoft NPS
 #
-# ตัวสร้างกรอกค่าให้ทุกแบบ แต่การเปิดใช้โมดูล (คำสั่ง ln -s ใน mods-enabled)
-# และการสลับ Proxy-To-Realm สำหรับ nps ยังต้องทำตามคู่มือด้วยมือ
-# เพราะเป็นการเปลี่ยนโครงสร้าง ไม่ใช่การกรอกค่า
+# The generator fills in the values for every backend, but enabling the
+# module (the ln -s under mods-enabled) and switching Proxy-To-Realm for
+# nps are still manual steps from the manual, because they change the
+# structure of the configuration rather than fill in a value.
 BACKEND=files
 
-# ใช้เมื่อ BACKEND=ldap
+# BACKEND=ldap only
 LDAP_SERVER=
 LDAP_IDENTITY=
 LDAP_PASSWORD=
 LDAP_BASEDN=
-# แอตทริบิวต์ที่เก็บชื่อผู้ใช้ มักเป็น uid สำหรับ OpenLDAP
-# และ sAMAccountName สำหรับ Active Directory
+# Attribute holding the user name. Usually uid on OpenLDAP and
+# sAMAccountName on Active Directory.
 LDAP_USER_ATTR=uid
 
-# ใช้เมื่อ BACKEND=sql
-# ใส่ localhost ถ้าฐานข้อมูลอยู่เครื่องเดียวกัน
+# BACKEND=sql only
+# Use localhost when the database runs on this machine
 SQL_SERVER=localhost
 SQL_LOGIN=
 SQL_PASSWORD=
 SQL_DB=radius
 
-# ใช้เมื่อ BACKEND=nps
+# BACKEND=nps only
 NPS_IP=
 NPS_SECRET=

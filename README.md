@@ -13,9 +13,9 @@ institutions. Documentation is in Thai.*
 | ส่วน | รายละเอียด |
 |---|---|
 | `template/` | ชุดคอนฟิกที่แตกลงใน `/etc/freeradius/3.0` ได้โดยตรง |
-| `template/generate.py` | ตัวสร้างคอนฟิก กรอกค่าที่ `site.conf` ไฟล์เดียวแล้วกระจายให้ครบทุกจุด |
-| `template/check.py` | ตัวตรวจก่อนเปิดใช้งานจริง ออกไฟล์รายงานที่ส่งต่อผู้ดูแลได้ |
-| `template/fix-permissions.sh` | ตั้งเจ้าของและสิทธิ์ของไดเร็กทอรี่คอนฟิกให้ถูกต้อง |
+| `template/script-generate` | ตัวสร้างคอนฟิก กรอกค่าที่ `site.conf` ไฟล์เดียวแล้วกระจายให้ครบทุกจุด |
+| `template/script-check` | ตัวตรวจก่อนเปิดใช้งานจริง ออกไฟล์รายงานที่ส่งต่อผู้ดูแลได้ |
+| `template/script-fix-permissions` | ตั้งเจ้าของและสิทธิ์ของไดเร็กทอรี่คอนฟิกให้ถูกต้อง |
 | `test-tool/` | เครื่องมือยิงทดสอบ EAP ครอบ `eapol_test` |
 | `make-dist.sh` | แพ็กไฟล์สำหรับแจก พร้อม `sha256` |
 | `docs/` | คู่มือติดตั้งฉบับเต็ม ทั้ง Markdown และ Word |
@@ -48,9 +48,9 @@ tar vxfz $VER-freeradius-3-debian-eduroam.tar.gz
 cp site.conf.example site.conf
 chmod 600 site.conf
 nano site.conf
-python3 generate.py
+./script-generate
 
-bash fix-permissions.sh
+./script-fix-permissions
 freeradius -XC
 ```
 
@@ -62,9 +62,9 @@ freeradius -XC
 ## ตรวจก่อนเปิดใช้งานจริง
 
 ```sh
-python3 check.py                    # ตรวจเฉพาะในเครื่อง
-python3 check.py --network          # ตรวจการติดต่อ nro1 และ nro2 ด้วย
-python3 check.py --user u@realm     # ทดสอบยืนยันตัวตนจริงด้วย PEAP และ TTLS
+./script-check                      # ตรวจเฉพาะในเครื่อง
+./script-check --network            # ตรวจการติดต่อ nro1 และ nro2 ด้วย
+./script-check --user u@realm       # ทดสอบยืนยันตัวตนจริงด้วย PEAP และ TTLS
 ```
 
 ตัวตรวจออกไฟล์รายงานที่ `/root/eduroam-check-<realm>-<วันเวลา>.txt`
@@ -105,5 +105,5 @@ bash make-dist.sh
 
 ## การแจ้งปัญหา
 
-เปิด issue พร้อมแนบไฟล์รายงานจาก `check.py` และระบุรุ่นของชุดคอนฟิกจากไฟล์ `VERSION`
+เปิด issue พร้อมแนบไฟล์รายงานจาก `script-check` และระบุรุ่นของชุดคอนฟิกจากไฟล์ `VERSION`
 **ห้ามแนบ `site.conf` ใบรับรอง หรือค่า secret ใด ๆ**

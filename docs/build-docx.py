@@ -45,7 +45,7 @@ ALIGN_BODY = WD_ALIGN_PARAGRAPH.THAI_JUSTIFY
 SIZE_TH = Pt(16)
 SIZE_MONO = Pt(11)
 HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
-VERSION = "2026-12-13"
+VERSION = "2026-12-14"
 OUT = "eduroam-setup-workshop-debian-main-%s.docx" % VERSION
 
 def set_lang(el, val="th-TH"):
@@ -90,6 +90,51 @@ def add_para(doc, text, bold=False, mono=False, space_after=6, keep=False):
         run = p.add_run(text if mono else insert_zwsp(text))
         style_run(run, mono=mono, bold=bold)
     return p
+
+NOTE_FILL = "EDF3F8"      # พื้นหลังอ่อน ๆ ของกรอบหมายเหตุ
+NOTE_LINE = "7F9DB9"      # สีเส้นกรอบ
+
+def _shade(cell, fill):
+    tcPr = cell._tc.get_or_add_tcPr()
+    sh = OxmlElement("w:shd")
+    sh.set(qn("w:val"), "clear")
+    sh.set(qn("w:color"), "auto")
+    sh.set(qn("w:fill"), fill)
+    tcPr.append(sh)
+
+def _box(cell, color):
+    tcPr = cell._tc.get_or_add_tcPr()
+    borders = OxmlElement("w:tcBorders")
+    for side in ("top", "left", "bottom", "right"):
+        e = OxmlElement("w:" + side)
+        e.set(qn("w:val"), "single")
+        e.set(qn("w:sz"), "8")
+        e.set(qn("w:space"), "0")
+        e.set(qn("w:color"), color)
+        borders.append(e)
+    tcPr.append(borders)
+
+def add_note(doc, paras):
+    """กรอบหมายเหตุ ตีกรอบและใส่พื้นหลังอ่อน ไม่ใช้ไอคอน
+
+    ทำเป็นตารางช่องเดียว เพราะเป็นวิธีที่ Word แสดงกรอบพร้อมพื้นหลัง
+    ได้ตรงกันทุกรุ่น"""
+    t = doc.add_table(rows=1, cols=1)
+    c = t.rows[0].cells[0]
+    _shade(c, NOTE_FILL)
+    _box(c, NOTE_LINE)
+    first = True
+    for md in paras:
+        p = c.paragraphs[0] if first else c.add_paragraph()
+        first = False
+        pf = p.paragraph_format
+        pf.alignment = ALIGN_BODY
+        pf.line_spacing = 1.0
+        pf.space_before = Pt(2)
+        pf.space_after = Pt(2)
+        emit_runs(p, md)
+    doc.add_paragraph().paragraph_format.space_after = Pt(6)
+    return t
 
 def emit_runs(p, md):
     """ใส่ข้อความลงย่อหน้า รองรับ **ตัวหนา** และ `โค้ด` ในบรรทัด"""
@@ -191,7 +236,7 @@ for lvl in (1, 2, 3):
 
 FENCE = chr(96) * 3
 i = 0
-img_count = tbl_count = code_count = list_count = 0
+img_count = tbl_count = code_count = list_count = note_count = 0
 while i < len(lines):
     l = lines[i]
     st_l = l.strip()
@@ -276,6 +321,23 @@ while i < len(lines):
         i += 1
         continue
 
+    if st_l.startswith(">"):
+        chunk = []
+        while i < len(lines) and lines[i].strip().startswith(">"):
+            chunk.append(re.sub(r"^>\s?", "", lines[i].strip()))
+            i += 1
+        paras, cur = [], []
+        for c in chunk:
+            if c.strip():
+                cur.append(c.strip())
+            elif cur:
+                paras.append(join_lines(cur)); cur = []
+        if cur:
+            paras.append(join_lines(cur))
+        add_note(doc, paras)
+        note_count += 1
+        continue
+
     m = re.match(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$", l)
     if m:
         lvl = 2 if len(m.group(1)) >= 2 else 1
@@ -298,6 +360,7 @@ while i < len(lines):
         nxt = lines[i]
         t = nxt.strip()
         if (not t or t == FENCE or t.startswith("#") or t.startswith("|")
+                or t.startswith(">")
                 or re.match(r"^!\[", t)
                 or re.match(r"^(\s*)([-*+]|\d+[.)])\s", nxt)
                 or re.match(r"^\s{2,}\S", nxt)):
@@ -309,6 +372,6 @@ while i < len(lines):
 
 doc.save(OUT)
 print("เขียน %s แล้ว" % OUT)
-print("  รูป %d  ตาราง %d  บล็อกคำสั่ง %d  รายการ %d"
-      % (img_count, tbl_count, code_count, list_count))
+print("  รูป %d  ตาราง %d  บล็อกคำสั่ง %d  รายการ %d  กรอบหมายเหตุ %d"
+      % (img_count, tbl_count, code_count, list_count, note_count))
 print("  ขนาด %.1f MB" % (os.path.getsize(OUT) / 1048576))

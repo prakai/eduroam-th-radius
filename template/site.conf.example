@@ -87,7 +87,12 @@ COUNTRY=TH
 STATE=Bangkok
 LOCALITY=-
 CA_CN="UXX Wi-Fi Certificate Authority"
-SERVER_CN="UXX Wi-Fi Certificate"
+# Name of the server certificate, as a domain name. It goes into both the
+# commonName and the subjectAltName DNS.1 of the certificate, and is the name
+# users' devices check (the "Domain" field on Android). It does not have to
+# exist in DNS. Use one name for every server of the realm, not an IP.
+# Leave empty to use radius.<REALM>, for example radius.uxx.ac.th
+SERVER_CN=
 
 # **Important when this realm has more than one server**
 # Every server of the realm must present the same certificate and the same

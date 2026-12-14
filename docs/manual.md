@@ -2,7 +2,7 @@
 
 ## สำหรับการเป็นผู้ให้บริการหลัก (Main Realm) ของสถาบัน
 
-## บทนำ
+## 1. บทนำ
 
 eduroam ย่อมาจาก “educational roaming” เป็นเครื่องหมายที่จดทะเบียนโดย TERENA ที่ก่อกำเนิดจากเครือข่ายการศึกษาและวิจัยของยุโรป (NRENs) เพื่อการใช้งานเครือข่ายที่เรียบง่าย ปลอดภัย และรองรับผู้ใช้งานที่ขยายตัวเพิ่มมากขึ้นได้  โดย eduroam เป็นบริการเครือข่ายโรมมิ่งเพื่อการศึกษาและวิจัยสำหรับนักศึกษาและบุคลากรของสถาบันการศึกษาที่เป็นสมาชิกเครือข่าย eduroam เพื่ออำนวยความสะดวกในการใช้งานเครือข่ายอินเตอร์เน็ตได้ โดยอยู่ภายใต้เงื่อนไขการใช้งานของสถาบันผู้ให้บริการเครือข่าย (Service Provider)
 
@@ -38,15 +38,15 @@ eduroam เริ่มต้นขึ้นในปี 2546 จากการ
 
 เพื่อให้การติดตั้งมีความถูกต้องและสามารถทำงานได้อย่างไม่มีข้อผิดพลาด จำเป็นต้องดำเนินการตามลำดับขั้นโดย ละเอียด ยกเว้นการเลือกใช้ฐานข้อมูลบัญชีผู้ใช้ที่สามารถเลือกได้อย่างใดอย่างหนึ่ง
 
-ในหัวข้อ การตรวจวิเคราะห์และตรวจสอบการทำงานของ RADIUS server เป็นส่วนของการแนะนำการปรับแต่งคุณสมบัติ เพื่อให้ RADIUS server ทำงานที่แตกต่างหรือเพิ่มเติมจากการติดตั้งนี้ รวมถึงการตรวจสอบกิจกรรมที่เกิดขึ้นที่บันทึกไว้ในไฟล์ Log
+ในหัวข้อ 11 การตรวจวิเคราะห์และตรวจสอบการทำงานของ RADIUS server เป็นส่วนของการแนะนำการปรับแต่งคุณสมบัติ เพื่อให้ RADIUS server ทำงานที่แตกต่างหรือเพิ่มเติมจากการติดตั้งนี้ รวมถึงการตรวจสอบกิจกรรมที่เกิดขึ้นที่บันทึกไว้ในไฟล์ Log
 
-ในหัวข้อ การติดตั้ง Wireless Controller หรือ Anonymous Access Point ร่วมกับ RADIUS server แนะนำวิธีการกำหนดคุณสมบัติของ RADIUS server และอุปกรณ์ WLC หรือ AP ให้ทำงานร่วมกัน
+ในหัวข้อ 10 การติดตั้ง Wireless Controller หรือ Anonymous Access Point ร่วมกับ RADIUS server แนะนำวิธีการกำหนดคุณสมบัติของ RADIUS server และอุปกรณ์ WLC หรือ AP ให้ทำงานร่วมกัน
 
 ลักษณะเด่นของการกำหนดคุณสมบัติในการติดตั้งนี้คือ สามารถเปิดโอกาสให้สมาชิกภายในองค์กรใช้บริการเครือข่ายภายในองค์กรได้ ประโยชน์ก็เพื่อให้สมาชิกดำเนินการกำหนดคุณสมบัติการเชื่อมต่อจากเครือข่ายภายในให้สำเร็จก่อน แก้ปัญหาให้เสร็จก่อน จากนั้นจึงจะไปใช้บริการจากผู้ให้บริการอื่นได้ทันที
 
-## สภาพแวดล้อมและโครงสร้างทางเครือข่าย
+## 2. สภาพแวดล้อมและโครงสร้างทางเครือข่าย
 
-### รุ่นของระบบปฏิบัติการและโปรแกรม freeradius ที่ติดตั้ง
+### 2.1 รุ่นของระบบปฏิบัติการและโปรแกรม freeradius ที่ติดตั้ง
 
 การติดตั้งและกำหนดคุณสมบัติของโปรแกรมในคู่มือการติดตั้ง RADIUS server สำหรับบริการ eduroam นี้จะดำเนินการบนของระบบปฏิบัติการ Debian 13 (trixie) และโปรแกรม freeradius รุ่น 3.2 (ไดเร็กทอรี่คอนฟิกของ Debian ยังชื่อ /etc/freeradius/3.0) แต่อาจสามารถนำขั้นตอนหรือหลักการไปปรับใช้กับระบบปฏิบัติการอื่น หรือโปรแกรม freeradius รุ่นอื่นนั้น
 
@@ -55,7 +55,7 @@ eduroam เริ่มต้นขึ้นในปี 2546 จากการ
 - Debian 13.8 (trixie) ตรวจด้วย `cat /etc/os-release`
 - freeradius 3.2.7 ตรวจด้วย `freeradius -v`
 
-### โครงสร้างเครือข่ายประกอบการติดตั้ง
+### 2.2 โครงสร้างเครือข่ายประกอบการติดตั้ง
 
 คุณสมบัติหรือการตั้งค่าการทำงานของโปรแกรม freeradius และบริการประกอบ จะเป็นไปตามโครงสร้างการเชื่อมต่อเครือข่ายดังภาพต่อไปนี้
 
@@ -106,7 +106,7 @@ RADIUS server ของสถาบันรู้จัก NRO สองทา�
 
 ไฟร์วอลล์ของสถาบันต้องเปิด UDP 1812 และ 1813 กับที่อยู่ของทั้งสองเครื่อง ทั้งขาเข้าและขาออก ถ้าเปิดเฉพาะ nro1 คำขอที่มาจาก nro2 จะถูกทิ้งโดยไม่มีข้อความใดในไฟล์ log ซึ่งเป็นอาการที่หาสาเหตุได้ยาก
 
-รายละเอียดการตั้งค่าและเหตุผลที่ชุดคอนฟิกใช้ `keyed-balance` ไม่ใช่ `load-balance` อยู่ในหัวข้อ การติดตั้งใช้งานร่วมกับ eduroam-TH
+รายละเอียดการตั้งค่าและเหตุผลที่ชุดคอนฟิกใช้ `keyed-balance` ไม่ใช่ `load-balance` อยู่ในหัวข้อ 4 การติดตั้งใช้งานร่วมกับ eduroam-TH
 
 ```
 == Hosts Account/Password ==
@@ -114,11 +114,11 @@ Linux: root/asdf
 Windows: Administrator/Asdf1234
 ```
 
-## 1) การติดตั้งและทดสอบขั้นพื้นฐาน
+## 3. การติดตั้งและทดสอบขั้นพื้นฐาน
 
 เป็นการติดตั้งและกำหนดคุณสมบัติพื้นฐานให้ RADIUS server สามารถทำงานได้ด้วยตัวเอง ประกอบด้วยการติดตั้งโปรแกรม ติดตั้งแพคเกจพื้นฐาน ติดตั้งแพคเกจสนับสนุน ติดตั้งโปรแกรมสำหรับทดสอบ แก้ไขคุณสมบัติพื้นฐาน และทดสอบการทำงาน โดยการทดสอบจะนำข้อมูลผู้ใช้แบบไฟล์ข้อความที่มีอยู่ไฟล์ user-eduroam.conf มาใช้งาน
 
-### สำรองไฟล์ก่อนเริ่ม และตรวจคอนฟิกทุกครั้งที่แก้
+### 3.1 สำรองไฟล์ก่อนเริ่ม และตรวจคอนฟิกทุกครั้งที่แก้
 
 ก่อนเริ่มแต่ละบท ให้สำรองไดเร็กทอรี่คอนฟิกไว้ก่อน
 
@@ -138,7 +138,7 @@ freeradius -XC
 tar xzf /root/freeradius-backup-<date>.tgz -C /
 ```
 
-### อัพเกรดแพคเกจล่าสุดและแพคเกจพื้นฐาน
+### 3.2 อัพเกรดแพคเกจล่าสุดและแพคเกจพื้นฐาน
 
 ```
 apt update
@@ -151,7 +151,7 @@ apt upgrade -y
 apt install ntpsec -y
 ```
 
-### ติดตั้งแพคเกจ freeradius และแพคเกจสนับสนุน
+### 3.3 ติดตั้งแพคเกจ freeradius และแพคเกจสนับสนุน
 
 ```
 apt install freeradius -y
@@ -164,7 +164,7 @@ make ใช้สร้างใบรับรองในขั้นสร้
 
 python3 ใช้สำหรับตัวสร้างคอนฟิกและตัวตรวจก่อนเปิดใช้งานจริง Debian 13 ส่วนใหญ่มีอยู่แล้ว คำสั่งนี้จึงมักไม่ติดตั้งอะไรเพิ่ม
 
-### ติดตั้งและดาวน์โหลดเครื่องมือสำหรับทดสอบ
+### 3.4 ติดตั้งและดาวน์โหลดเครื่องมือสำหรับทดสอบ
 
 เป็นเครื่องมือหรือโปรแกรมสำหรับใช้ทดสอบการทำงานไปยัง RADIUS Server โดยสามารถทดสอบกับ RADIUS Server เกี่ยวกับ WPA-Enterprise ถึงขั้น phase-2 ได้
 
@@ -181,7 +181,7 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 
 ไฟล์ทั้งหมดอยู่ที่ https://github.com/prakai/eduroam-th-radius หน้า Releases ให้ตั้งค่า VER เป็นเลขรุ่นที่ต้องการใช้ ซึ่งเป็นวันที่ออกชุดคอนฟิกนั้น เลขรุ่นของชุดที่ติดตั้งอยู่ตรวจได้จากไฟล์ VERSION ในไดเร็กทอรี่คอนฟิก
 
-### ดาวน์โหลดชุดไฟล์คุณสมบัติสำเร็จรูป
+### 3.5 ดาวน์โหลดชุดไฟล์คุณสมบัติสำเร็จรูป
 
 เป็นไฟล์คุณสมบัติสำเร็จรูปจะได้รับการปรับแต่งค่าตัวแปรบางส่วนไว้แล้ว
 
@@ -201,7 +201,7 @@ sha256sum -c SHA256SUMS
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่
 
-### แตกไฟล์คุณสมบัติสำเร็จรูป
+### 3.6 แตกไฟล์คุณสมบัติสำเร็จรูป
 
 แตกไฟล์คุณสมบัติสำเร็จรูป โดยไฟล์คุณสมบัติสำเร็จรูปมีหลายไฟล์ ได้รับการปรับแต่งค่าตัวแปรบางส่วนไว้แล้ว รวมถึงได้ตัดคำอธิบาย (comment) ออกไป เพื่อให้เนื้อหาในไฟล์มีความกระชับขึ้น
 
@@ -237,7 +237,7 @@ tar vxfz $VER-freeradius-3-debian-eduroam.tar.gz
    - `mods-available/sql-eduroam`
    - `mods-config/sql/main/mysql/queries-eduroam.conf`
 
-### แก้ไขไฟล์ radiusd.conf
+### 3.7 แก้ไขไฟล์ radiusd.conf
 
 เพิ่มเฉพาะสองบรรทัด $INCLUDE ตามตัวอย่าง ห้ามนำไฟล์ radiusd.conf จากที่อื่นมาทับ เพราะ radiusd.conf ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS
 
@@ -266,7 +266,7 @@ $INCLUDE clients.conf
 $INCLUDE clients-eduroam.conf
 ```
 
-### สำเนาไฟล์สำหรับการเป็นผู้ให้บริการหลัก (Main Realm) ของสถาบัน
+### 3.8 สำเนาไฟล์สำหรับการเป็นผู้ให้บริการหลัก (Main Realm) ของสถาบัน
 
 เลือกใช้ไฟล์สำหรับ Main Realm
 
@@ -280,7 +280,7 @@ cp clients-eduroam-main.conf  clients-eduroam.conf
 cp sites-available/eduroam-main  sites-available/eduroam
 ```
 
-### กรอกค่าของสถาบันด้วยไฟล์เดียว
+### 3.9 กรอกค่าของสถาบันด้วยไฟล์เดียว
 
 ชุดคอนฟิกนี้มีไฟล์ที่ต้องใส่ค่าของสถาบันอยู่หลายไฟล์ และค่าเดียวกันต้องใส่ซ้ำในหลายไฟล์ เช่น ชื่อ realm ของสถาบัน หรือ shared secret ที่ใช้กับ eduroam-TH ถ้ากรอกด้วยมือทีละไฟล์ ความผิดพลาดที่พบบ่อยที่สุดคือกรอกไม่ครบทุกไฟล์ หรือกรอกครบแต่ค่าไม่ตรงกัน
 
@@ -292,7 +292,7 @@ cp sites-available/eduroam-main  sites-available/eduroam
 - sites-available/eduroam และ sites-available/eduroam-status สำหรับการให้บริการ
 - eduroam-realm-checks.conf สำหรับการคัดกรองบัญชีผู้ใช้
 - mods-available/eap-eduroam, ldap-eduroam และ sql-eduroam สำหรับการตรวจสอบบัญชีผู้ใช้
-- certs/ca.cnf, server.cnf และ client.cnf สำหรับข้อมูลที่จะปรากฏในใบรับรอง
+- certs/ca.cnf, server.cnf, client.cnf และ xpextensions สำหรับข้อมูลที่จะปรากฏในใบรับรอง
 
 ```
 cd /etc/freeradius/3.0
@@ -322,7 +322,22 @@ site.conf เป็นไฟล์ของสถาบัน เมื่ออ
 
 ชุดสคริปต์ในไดเร็กทอรี่คอนฟิกเรียกใช้ได้โดยตรงโดยไม่ต้องนำหน้าด้วย python3 หรือ bash หากเครื่องใดเมานต์ /etc ด้วยตัวเลือก noexec จนเรียก ./script-generate ไม่ได้ ให้ใช้ python3 script-generate แทน ซึ่งทำงานได้เหมือนกัน
 
-### ตระกูลที่อยู่ไอพี IPv4 หรือ IPv6
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/site.conf  .
+chmod 600 site.conf
+./script-generate
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 3.10 ตระกูลที่อยู่ไอพี IPv4 หรือ IPv6
 
 สถาบันเลือกใช้ตระกูลที่อยู่อย่างใดอย่างหนึ่ง และต้องเลือกให้ตรงกันทั้งสามไฟล์คือ sites-available/eduroam, proxy-eduroam.conf และ clients-eduroam.conf ถ้าใช้ตัวสร้าง ให้ตั้ง ADDRESS_FAMILY ใน site.conf เป็น ipv4 หรือ ipv6 ที่เดียว แล้วทั้งสามไฟล์จะตรงกันเอง
 
@@ -339,7 +354,7 @@ site.conf เป็นไฟล์ของสถาบัน เมื่ออ
 >
 > สิ่งที่แก้ด้วยมือไว้จะไม่หายเมื่อรัน ./script-generate อีกครั้ง
 
-### แก้ไขไฟล์ proxy-eduroam.conf
+### 3.11 แก้ไขไฟล์ proxy-eduroam.conf
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -369,7 +384,20 @@ realm ~.uxx.ac.th {
 }
 ```
 
-### แก้ไขไฟล์ sites-available/eduroam
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/proxy-eduroam.conf  .
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 3.12 แก้ไขไฟล์ sites-available/eduroam
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -419,7 +447,20 @@ pre-proxy {
 }
 ```
 
-### ยกเลิกไซต์เดิม และเปิดใช้ไซต์ใหม่
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/sites-available/eduroam  sites-available/
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 3.13 ยกเลิกไซต์เดิม และเปิดใช้ไซต์ใหม่
 
 ```
 cd /etc/freeradius/3.0/sites-enabled
@@ -434,7 +475,7 @@ ln -s ../sites-available/eduroam-status
 cd ..
 ```
 
-### เปิดใช้โมดูล eap-eduroam และ files-eduroam
+### 3.14 เปิดใช้โมดูล eap-eduroam และ files-eduroam
 
 ```
 cd /etc/freeradius/3.0/mods-enabled
@@ -446,19 +487,21 @@ ln -s ../mods-available/files-eduroam
 cd ..
 ```
 
-### สร้างไฟล์ Certificate
+### 3.15 สร้างไฟล์ Certificate
 
-ถ้า realm ของสถาบันมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง ทุกเครื่องต้องใช้ใบรับรองใบเดียวกันและกุญแจเดียวกัน ห้ามรัน bash bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน ให้สร้างบนเครื่องแรก แล้วสำเนาเฉพาะ certs/server.pem และ certs/ca.pem ไปเครื่องที่เหลือ พร้อมใช้ site.conf ที่มีค่าเหมือนกัน ขั้นตอนเต็มอยู่ในหัวข้อ เครื่องที่สองของ realm เดียวกัน
+ถ้า realm ของสถาบันมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง ทุกเครื่องต้องใช้ใบรับรองใบเดียวกันและกุญแจเดียวกัน ห้ามรัน bash bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน ให้สร้างบนเครื่องแรก แล้วสำเนาเฉพาะ certs/server.pem และ certs/ca.pem ไปเครื่องที่เหลือ พร้อมใช้ site.conf ที่มีค่าเหมือนกัน ขั้นตอนเต็มอยู่ในหัวข้อ 3.19 เครื่องที่สองของ realm เดียวกัน
 
 เหตุผลคืออุปกรณ์ของผู้ใช้จำใบรับรองและชื่อเซิร์ฟเวอร์ที่เคยยอมรับไว้ ถ้าสองเครื่องยื่นใบที่ต่างกัน ผู้ใช้จะถูกถามยืนยันใหม่หรือเชื่อมต่อไม่ได้เมื่อคำขอสลับไปอีกเครื่อง และอาการจะโผล่เฉพาะผู้ใช้บางคนเป็นบางครั้ง ซึ่งหาสาเหตุยากมาก
 
-ถ้าใช้ตัวสร้าง ค่าในไฟล์ certs/ca.cnf, server.cnf และ client.cnf ถูกกรอกให้แล้วจาก site.conf จึงไม่ต้องแก้สามไฟล์นั้นด้วยมือ ตัวสร้างแก้เฉพาะส่วน DN ไม่แตะส่วน policy_match ซึ่งถ้าเผลอแก้จะทำให้ openssl หยุดด้วยข้อความ invalid type in 'policy' configuration
+ถ้าใช้ตัวสร้าง ค่าในไฟล์ certs/ca.cnf, server.cnf, client.cnf และ subjectAltName ใน xpextensions ถูกกรอกให้แล้วจาก site.conf จึงไม่ต้องแก้สามไฟล์นั้นด้วยมือ ตัวสร้างแก้เฉพาะส่วน DN ไม่แตะส่วน policy_match ซึ่งถ้าเผลอแก้จะทำให้ openssl หยุดด้วยข้อความ invalid type in 'policy' configuration
 
 ไม่ต้องลบไฟล์และไม่ต้องคัดลอกไฟล์จาก /usr/share/doc เพราะแพคเกจของ Debian ติดตั้งไฟล์ชุดนี้ไว้ในไดเร็กทอรี่ certs แล้ว และไม่ต้องแก้ Makefile ให้ปรับแก้เฉพาะจุดที่ต้องแก้ไขในไฟล์ .cnf ทั้งสาม รหัสกุญแจสร้างได้ด้วยคำสั่ง openssl rand -hex 12
 
 ```
 cd /etc/freeradius/3.0/certs
 ```
+
+แก้ไฟล์ ca.cnf ข้อมูลของ CA ผู้ออกใบรับรอง
 
 ```
 nano ca.cnf
@@ -481,6 +524,8 @@ emailAddress        = eduroam@uxx.ac.th
 commonName          = "UXX Wi-Fi Certificate Authority"
 ```
 
+แก้ไฟล์ server.cnf ข้อมูลของใบรับรองเซิร์ฟเวอร์ ซึ่งเป็นใบที่อุปกรณ์ของผู้ใช้เห็น
+
 ```
 nano server.cnf
 --------
@@ -499,8 +544,24 @@ stateOrProvinceName = Bangkok
 localityName        = -
 organizationName    = XX University
 emailAddress        = eduroam@uxx.ac.th
-commonName          = "UXX Wi-Fi Certificate"
+commonName          = radius.uxx.ac.th
 ```
+
+ชื่อของใบรับรองเซิร์ฟเวอร์ต้องเป็นชื่อแบบโดเมน เช่น radius.<realm> ไม่ใช่คำบรรยายและไม่ใช่ที่อยู่ไอพี เพราะอุปกรณ์ของผู้ใช้ตรวจเซิร์ฟเวอร์ด้วยชื่อนี้ (ช่อง Domain ของ Android) ชื่อนี้ไม่จำเป็นต้องมีอยู่จริงใน DNS และทุกเครื่องของ realm ใช้ชื่อเดียวกันเพราะใช้ใบรับรองใบเดียวกัน ถ้าใช้ตัวสร้าง ให้ใส่ใน SERVER_CN ของ site.conf หรือเว้นว่างไว้เพื่อใช้ radius.<REALM>
+
+ใส่ชื่อเดียวกันใน subjectAltName ของใบรับรองเซิร์ฟเวอร์ ที่ส่วน [ xpserver_ext] ของไฟล์ xpextensions (ตัวสร้างใส่ให้แล้ว)
+
+```
+nano xpextensions
+--------
+[ xpserver_ext]
+...
+subjectAltName = DNS:radius.uxx.ac.th
+```
+
+**ไม่ต้องแก้ส่วน [alt_names] ใน server.cnf** ส่วนนั้นไม่ถูกนำไปใช้ เพราะบรรทัด req_extensions = v3_req ถูกปิดไว้ และถ้าเปิด bootstrap จะล้มด้วยข้อความ no issuer certificate จาก authorityKeyIdentifier ในส่วน v3_req ค่า subjectAltName ที่ไปถึงใบรับรองจริงคือค่าใน xpextensions
+
+แก้ไฟล์ client.cnf
 
 ```
 nano client.cnf
@@ -519,9 +580,23 @@ emailAddress        = eduroam@uxx.ac.th
 commonName          = eduroam@uxx.ac.th
 ```
 
+สร้างใบรับรอง
+
 ```
 bash bootstrap
 ```
+
+ตรวจว่าใบรับรองเซิร์ฟเวอร์มีชื่อถูกต้องทั้ง CN และ subjectAltName
+
+```
+openssl x509 -in server.pem -noout -subject -ext subjectAltName
+--------
+subject=C=TH, ST=Bangkok, O=XX University, CN=radius.uxx.ac.th, emailAddress=eduroam@uxx.ac.th
+X509v3 Subject Alternative Name:
+    DNS:radius.uxx.ac.th
+```
+
+ใส่รหัสกุญแจเซิร์ฟเวอร์ใน eap-eduroam ให้ตรงกับใน server.cnf
 
 ```
 cd ..
@@ -533,16 +608,26 @@ private_key_password = <KEY-PASSWORD>
 
 รหัสกุญแจเซิร์ฟเวอร์ใน certs/server.cnf และ mods-available/eap-eduroam ต้องตรงกัน ไม่เช่นนั้น freeradius จะเปิดกุญแจไม่ได้ ถ้าแก้ไฟล์ .cnf ด้วยคำสั่ง sed ระวังอย่าแก้ countryName = match ในส่วน [policy_match] เพราะ bootstrap จะล้มด้วยข้อความ TH:invalid type in 'policy' configuration
 
-### ตั้งรหัสของ status server
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
 
 ```
+# ที่เครื่อง radius2
 cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
 
-sed -i "s/CHANGE-ME-STATUS-SECRET/$(openssl rand -hex 16)/" sites-available/eduroam-status
-grep secret sites-available/eduroam-status
+scp $SRC/certs/server.pem  certs/
+scp $SRC/certs/ca.pem  certs/
+scp $SRC/mods-available/eap-eduroam  mods-available/
+
+./script-fix-permissions
+freeradius -XC
 ```
 
-### เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
+### 3.16 ตั้งรหัสของ status server
+
+ไม่ต้องทำอะไร เว้น STATUS_SECRET ใน site.conf ว่างไว้ ./script-generate จะสุ่มให้ครั้งแรกและคงค่าเดิมเมื่อรันซ้ำ รหัสนี้ใช้เฉพาะขอสถิติที่ 127.0.0.1 (หัวข้อ 11.7) แต่ละเครื่องจึงใช้ค่าต่างกันได้ ไม่ต้องสำเนาข้ามเครื่อง (ถ้ากรอกเองโดยไม่ใช้สคริปต์ ให้แทน CHANGE-ME-STATUS-SECRET ใน sites-available/eduroam-status ด้วยค่าจาก openssl rand -hex 16)
+
+### 3.17 เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
 
 ```
 cd /etc/freeradius/3.0
@@ -563,7 +648,7 @@ Configuration appears to be OK
 เหตุที่ไม่ใช้ chown -Rh freerad:freerad แบบคู่มือฉบับก่อน เพราะคำสั่งนั้นทำให้ไฟล์เป็นของผู้ใช้ freerad ซึ่งเป็นผู้ใช้ที่ตัวเดมอนลดสิทธิ์ลงไปรัน เท่ากับเดมอนแก้คอนฟิกและกุญแจของตัวเองได้ และเพราะ chown ไม่เปลี่ยนสิทธิ์ ไฟล์จึงยังเป็น 644 คือผู้ใช้ทุกคนบนเครื่องอ่าน shared secret รหัสผ่านกุญแจ และรหัสผ่านฐานข้อมูลได้ เดมอนต้องการเพียงสิทธิ์อ่านไฟล์ในไดเร็กทอรี่นี้ ส่วนที่เดมอนต้องเขียนคือ /var/log/freeradius และ /var/run/freeradius ซึ่งอยู่นอกไดเร็กทอรี่คอนฟิก
 
 
-### ทดสอบการทำงานแบบพื้นฐาน
+### 3.18 ทดสอบการทำงานแบบพื้นฐาน
 
 ```
 บัญชีผู้ใช้สำหรับการทดสอบอยู่ในไฟล์ mods-config/files-eduroam/authorize
@@ -612,7 +697,7 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 
 ตัวเลือก -A กำหนด outer identity เป็น anonymous@uxx.ac.th ถ้าไม่ใส่ ใน freeradius -X จะเห็นข้อความ WARNING: Outer and inner identities are the same. User privacy is compromised. ซึ่งไม่ใช่ข้อผิดพลาด แต่แสดงว่าชื่อจริงของผู้ใช้ถูกส่งผ่านทุกเครื่องระหว่างทางโดยไม่เข้ารหัส ควรแนะนำผู้ใช้ให้ตั้ง outer identity เป็น anonymous@<realm>
 
-### เครื่องที่สองของ realm เดียวกัน
+### 3.19 เครื่องที่สองของ realm เดียวกัน
 
 หัวข้อนี้สำหรับสถาบันที่มี RADIUS server มากกว่าหนึ่งเครื่องสำหรับ realm เดียวกัน สมมุติว่ามีสองเครื่องชื่อ radius1.uxx.ac.th และ radius2.uxx.ac.th ทั้งสองเครื่องให้บริการ realm uxx.ac.th เหมือนกัน
 
@@ -620,7 +705,7 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 
 ให้ติดตั้ง radius1 ให้เสร็จและผ่าน freeradius -XC ก่อน แล้วจึงเริ่มที่ radius2
 
-#### ขั้นที่ 1 ทำที่ radius1
+#### 3.19.1 ทำที่ radius1
 
 ติดตั้งตามคู่มือทุกขั้นตอนตามปกติ ไม่มีอะไรต่างจากการมีเครื่องเดียว เมื่อถึงขั้นสร้างใบรับรองก็รัน bash bootstrap ตามปกติ
 
@@ -633,15 +718,15 @@ ls -l /etc/freeradius/3.0/certs/server.pem
 ls -l /etc/freeradius/3.0/certs/ca.pem
 ```
 
-#### ขั้นที่ 2 ทำที่ radius2
+#### 3.19.2 ทำที่ radius2
 
 แตกชุดคอนฟิกลง /etc/freeradius/3.0 ด้วยไฟล์ .tar.gz **ไฟล์เดียวกับที่ใช้ที่ radius1** แล้วทำตามคู่มือเหมือนเดิม ยกเว้นสองหัวข้อที่เปลี่ยนไปดังนี้
 
-**แทนหัวข้อ กรอกค่าของสถาบันด้วยไฟล์เดียว** ไม่ต้องกรอก site.conf ใหม่ ให้สำเนาจาก radius1 มาทั้งไฟล์
+**แทนหัวข้อ 3.9 กรอกค่าของสถาบันด้วยไฟล์เดียว** ไม่ต้องกรอก site.conf ใหม่ ให้สำเนาจาก radius1 มาทั้งไฟล์
 
 ไฟล์ site.conf ไม่มีค่าใดที่ผูกกับตัวเครื่อง ไม่มีที่อยู่ไอพีของตัวเองและไม่มีชื่อโฮสต์ จึงใช้ไฟล์เดียวกันได้ทุกเครื่องของ realm
 
-**แทนหัวข้อ สร้างไฟล์ Certificate** ห้ามรัน bash bootstrap ที่ radius2 ให้สำเนาใบรับรองจาก radius1 มาแทน
+**แทนหัวข้อ 3.15 สร้างไฟล์ Certificate** ห้ามรัน bash bootstrap ที่ radius2 ให้สำเนาใบรับรองจาก radius1 มาแทน
 
 ```
 # ที่เครื่อง radius2
@@ -664,7 +749,7 @@ freeradius -XC
 
 ส่วนหัวข้อที่เหลือทำตามคู่มือตามปกติทุกข้อ ทั้งการทำ symlink ใน sites-enabled และ mods-enabled การตั้งรหัส status server และการทดสอบ
 
-#### ขั้นที่ 3 ตรวจว่าทั้งสองเครื่องใช้ใบเดียวกันจริง
+#### 3.19.3 ตรวจว่าทั้งสองเครื่องใช้ใบเดียวกันจริง
 
 รันคำสั่งเดียวกันนี้ที่ radius1 และที่ radius2 ผลที่ได้ต้องตรงกันทุกตัวอักษร
 
@@ -676,7 +761,7 @@ openssl x509 -in /etc/freeradius/3.0/certs/server.pem -noout -fingerprint -sha25
 
 เหตุผลที่ต้องเป็นใบเดียวกันคืออุปกรณ์ของผู้ใช้จำใบรับรองที่เคยยอมรับไว้ ถ้าสองเครื่องใช้คนละใบ ผู้ใช้จะถูกถามยืนยันใหม่หรือเชื่อมต่อไม่ได้เป็นบางครั้ง ซึ่งหาสาเหตุยากมาก
 
-#### ขั้นที่ 4 เรื่องที่ต้องทำเพิ่มเมื่อมีหลายเครื่อง
+#### 3.19.4 เรื่องที่ต้องทำเพิ่มเมื่อมีหลายเครื่อง
 
 ชุดคอนฟิกต้องเป็นรุ่นเดียวกันทุกเครื่อง เทียบได้ด้วยไฟล์ VERSION
 
@@ -688,9 +773,9 @@ cat /etc/freeradius/3.0/VERSION
 
 เมื่อต้องเปลี่ยน shared secret หรือเปลี่ยนใบรับรองในภายหลัง ต้องทำให้ตรงกันทุกเครื่องด้วยวิธีเดียวกันนี้ คือแก้ที่ radius1 แล้วสำเนาไป ไม่ใช่แก้แยกทีละเครื่อง
 
-## 2) การติดตั้งใช้งานร่วมกับ eduroam-TH
+## 4. การติดตั้งใช้งานร่วมกับ eduroam-TH
 
-### แก้ไขไฟล์ radiusd.conf
+### 4.1 แก้ไขไฟล์ radiusd.conf
 
 เพิ่มเฉพาะสองบรรทัด $INCLUDE ตามตัวอย่าง ห้ามนำไฟล์ radiusd.conf จากที่อื่นมาทับ เพราะ radiusd.conf ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS
 
@@ -717,7 +802,7 @@ $INCLUDE clients.conf
 $INCLUDE clients-eduroam.conf
 ```
 
-### แก้ไขไฟล์ proxy-eduroam.conf
+### 4.2 แก้ไขไฟล์ proxy-eduroam.conf
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -758,7 +843,20 @@ NRO ของ eduroam-TH มีเครื่องแม่ข่ายสอ�
 
 ห้ามเปลี่ยน keyed-balance เป็น load-balance เพราะ load-balance กระจายงานทีละแพ็กเกต ทำให้แพ็กเกตของการสนทนา EAP ชุดเดียวกันไปคนละเครื่อง แล้วการยืนยันตัวตนล้มเหลวแบบสุ่ม ซึ่งเป็นอาการที่หาสาเหตุยากที่สุดอย่างหนึ่ง ส่วน keyed-balance เลือกเครื่องจากการ hash ค่า Load-Balance-Key ที่กำหนดไว้ในส่วน pre-proxy ของ sites-available/eduroam ค่าเดียวกันไปเครื่องเดียวกันเสมอ จึงทำให้ทุกแพ็กเกตของการสนทนาเดียวกันไปที่เครื่องเดิมตามที่ EAP บังคับ ถ้าไม่ตั้ง Load-Balance-Key ไว้ keyed-balance จะทำงานเหมือน load-balance
 
-### แก้ไขไฟล์ clients-eduroam.conf
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/proxy-eduroam.conf  .
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 4.3 แก้ไขไฟล์ clients-eduroam.conf
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -800,7 +898,20 @@ client eduroam-th-2 {
 
 secret ใน proxy-eduroam.conf และ clients-eduroam.conf ต้องเป็นค่าเดียวกันที่ได้รับจาก NRO
 
-### ทดสอบการทำงานด้วยผู้ใช้ eduroam จาก IdP อื่น
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/clients-eduroam.conf  .
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 4.4 ทดสอบการทำงานด้วยผู้ใช้ eduroam จาก IdP อื่น
 
 หน้าจอที่ 1
 
@@ -834,7 +945,7 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
   	Value: 4f334b7622ec20537163ac31c1926d84
 ```
 
-### ตรวจก่อนเปิดใช้งานจริง
+### 4.5 ตรวจก่อนเปิดใช้งานจริง
 
 ชุดคอนฟิกนี้มีตัวตรวจที่รวบรายการทั้งหมดไว้เป็นคำสั่งเดียว
 
@@ -878,7 +989,7 @@ nro2 ไม่ตอบถือเป็นข้อสังเกต ไม�
 
 - ทดสอบด้วย rad_eap_test ผ่าน NRO ตามนัดกับ UniNet
 
-### ความหมายของรหัสผลตรวจ
+### 4.6 ความหมายของรหัสผลตรวจ
 
 ตัวตรวจรายงานเป็นภาษาอังกฤษ เพื่อให้ส่งต่อให้ผู้ดูแล eduroam-TH หรือผู้ผลิตอุปกรณ์ได้ทันทีโดยไม่ต้องแปล และเพื่อไม่ให้ตัวอักษรเพี้ยนบนหน้าจอที่ไม่รองรับภาษาไทย ทุกบรรทัดจะขึ้นต้นด้วยรหัสของรายการตรวจ ใช้รหัสนั้นเปิดหาคำอธิบายในตารางนี้
 
@@ -896,7 +1007,7 @@ nro2 ไม่ตอบถือเป็นข้อสังเกต ไม�
 | conf.nro.balance_key | ตั้ง Load-Balance-Key ในส่วน pre-proxy แล้ว | รัน ./script-generate ใหม่ |
 | conf.secret.nro | secret ที่ใช้กับ NRO ตรงกันครบทั้งสี่จุด | แก้ NRO_SECRET ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.family | ตระกูลที่อยู่ไอพีสอดคล้องกันทั้ง listen และ NRO | แก้ ADDRESS_FAMILY ใน site.conf แล้วรัน ./script-generate ใหม่ |
-| cert.present | มีไฟล์ใบรับรองของเซิร์ฟเวอร์ | สร้างใบรับรองตามหัวข้อ สร้างไฟล์ Certificate |
+| cert.present | มีไฟล์ใบรับรองของเซิร์ฟเวอร์ | สร้างใบรับรองตามหัวข้อ 3.15 สร้างไฟล์ Certificate |
 | cert.expiry | วันหมดอายุของใบรับรอง | เหลือไม่ถึง 60 วันให้เตรียมออกใบใหม่ หมดอายุแล้วผู้ใช้ทั้ง realm จะเชื่อมต่อไม่ได้ |
 | cert.chain | ใบรับรองเซิร์ฟเวอร์ออกโดย CA ที่ตั้งไว้ | สร้างใบรับรองใหม่ทั้งชุดจาก CA เดียวกัน |
 | cert.key.password | รหัสผ่านกุญแจตรงกับกุญแจจริง | ถ้าไม่ตรง ผู้ใช้ทั้ง realm จะเชื่อมต่อไม่ได้ ให้ตรวจ SERVER_KEY_PASSWORD ใน site.conf |
@@ -911,9 +1022,9 @@ nro2 ไม่ตอบถือเป็นข้อสังเกต ไม�
 
 รหัสชุดนี้ใช้คำเดียวกับ IdP Probe ของ eduroam-mon เพื่อให้ผู้ดูแลของสถาบันกับศูนย์กลางเรียกสิ่งเดียวกันด้วยคำเดียวกันเวลาคุยกัน
 
-## 3) การเชื่อมต่อกับเครื่องให้บริการย่อย (Sub-Realm) ของสถาบัน
+## 5. การเชื่อมต่อกับเครื่องให้บริการย่อย (Sub-Realm) ของสถาบัน
 
-### แก้ไขไฟล์ radiusd.conf
+### 5.1 แก้ไขไฟล์ radiusd.conf
 
 เพิ่มเฉพาะสองบรรทัด $INCLUDE ตามตัวอย่าง ห้ามนำไฟล์ radiusd.conf จากที่อื่นมาทับ เพราะ radiusd.conf ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS
 
@@ -944,7 +1055,7 @@ $INCLUDE clients.conf
 $INCLUDE clients-eduroam.conf
 ```
 
-### แก้ไขไฟล์ proxy-eduroam.conf
+### 5.2 แก้ไขไฟล์ proxy-eduroam.conf
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -993,7 +1104,20 @@ realm abc.uxx.ac.th {
 }
 ```
 
-### แก้ไขไฟล์ clients-eduroam.conf
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/proxy-eduroam.conf  .
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 5.3 แก้ไขไฟล์ clients-eduroam.conf
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -1020,7 +1144,20 @@ client abc-uxx-ac-th {
 
 ค่า require_message_authenticator = no ปิดการป้องกันช่องโหว่ Blast-RADIUS (CVE-2024-3596) ของไคลเอนต์นั้น และ freeradius 3.2 ยอมรับโดยไม่แจ้งเตือน ใช้ no เฉพาะเมื่อเครื่อง Sub-realm เป็นรุ่นเก่าที่ส่ง Message-Authenticator ไม่ได้ และควรปรับปรุงเครื่องนั้น
 
-### ทดสอบการทำงานด้วยผู้ใช้ eduroam จากเครื่องให้บริการย่อย (Sub-Realm) ของสถาบัน
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/clients-eduroam.conf  .
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 5.4 ทดสอบการทำงานด้วยผู้ใช้ eduroam จากเครื่องให้บริการย่อย (Sub-Realm) ของสถาบัน
 
 บัญชีผู้ใช้สำหรับการทดสอบอยู่ใน**ไฟล์ที่เครื่องให้บริการย่อยของสถาบัน** 
 
@@ -1060,9 +1197,9 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
   	Value: 4f334b7622ec20537163ac31c1926d84
 ```
 
-## การเลือกแหล่งบัญชีผู้ใช้
+## 6. การเลือกแหล่งบัญชีผู้ใช้
 
-บทที่ 4 ถึง 6 เป็นทางเลือก เลือกแหล่งบัญชีที่ตรงกับสถาบัน สิ่งที่ต้องแก้ในแต่ละแบบสรุปได้ดังนี้
+บทที่ 7 ถึง 9 เป็นทางเลือก เลือกแหล่งบัญชีที่ตรงกับสถาบัน สิ่งที่ต้องแก้ในแต่ละแบบสรุปได้ดังนี้
 
 | แหล่งบัญชี | sites-available/eduroam | sites-available/eduroam-inner-tunnel | mods-enabled | แพคเกจ |
 | --- | --- | --- | --- | --- |
@@ -1073,13 +1210,13 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 
 เปิดได้มากกว่าหนึ่งแหล่งพร้อมกัน (เช่น ไฟล์ร่วมกับ MySQL) โมดูลใน group { } จะถูกลองตามลำดับ ตัวแรกที่พบผู้ใช้จะหยุด ทุกแหล่งรองรับ PEAP/MSCHAPv2, TTLS/PAP และ TTLS/MSCHAPv2 ยกเว้น NPS ที่ขึ้นกับการตั้งค่าของ NPS เอง
 
-## 4) การติดตั้งโดยมี LDAP Server เป็นฐานข้อมูลบัญชีผู้ใช้
+## 7. การติดตั้งโดยมี LDAP Server เป็นฐานข้อมูลบัญชีผู้ใช้
 
 เป็นการติดตั้งและกำหนดคุณสมบัติพื้นฐานให้ RADIUS Server สามารถทำงานกับ LDAP server (OpenLDAP) เพื่อใช้บัญชีผู้ใช้จากฐานข้อมูล LDAP ข้อมูลบัญชีผู้ใช้ควรมีการเก็บรหัสผ่านในรูปแบบ NT Hash (NT-Password)
 
 การทำงานของ RADIUS Server จะติดต่อโดยตรงไปยัง LDAP server ผ่านโมดูลที่มีอยู่ใน RADIUS Server
 
-### โครงสร้างข้อมูลใน LDAP Server
+### 7.1 โครงสร้างข้อมูลใน LDAP Server
 
 **ตัวอย่าง**โครงสร้างหลักโดยย่อของข้อมูลผู้ใช้ใน LDAP Server
 
@@ -1128,7 +1265,7 @@ sambaPrimaryGroupSID: ...
 userPassword:: e1NTSEF9Y0F1dXBVNURlbVFhakxxaDFSU2VVTHl5Wi9NQ1dlSXM=
 ```
 
-### สร้างบัญชีสำหรับ freeradius และจำกัดสิทธิ์อ่าน NT Hash (ที่ LDAP server)
+### 7.2 สร้างบัญชีสำหรับ freeradius และจำกัดสิทธิ์อ่าน NT Hash (ที่ LDAP server)
 
 สร้างบัญชีที่ freeradius ใช้ bind และให้เฉพาะบัญชีนี้อ่าน sambaNTPassword ได้ (ตัวอย่างสำหรับ OpenLDAP 2.6 บน Debian 13)
 
@@ -1155,7 +1292,7 @@ ldapsearch -x -H ldap://ldap.uxx.ac.th -b dc=uxx,dc=ac,dc=th "(uid=user)" sambaN
 (no sambaNTPassword attribute in the output)
 ```
 
-### ติดตั้งแพคเกจ freeradius-ldap
+### 7.3 ติดตั้งแพคเกจ freeradius-ldap
 
 ติดตั้ง module เสริม เพื่อให้ freeradius เข้าถึงข้อมูลจาก LDAP ได้
 
@@ -1163,7 +1300,7 @@ ldapsearch -x -H ldap://ldap.uxx.ac.th -b dc=uxx,dc=ac,dc=th "(uid=user)" sambaN
  apt install freeradius-ldap -y
 ```
 
-### แก้ไขไฟล์ sites-available/eduroam-inner-tunnel
+### 7.4 แก้ไขไฟล์ sites-available/eduroam-inner-tunnel
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -1228,7 +1365,20 @@ eap-eduroam
 ...
 ```
 
-### แก้ไขไฟล์ mods-available/ldap-eduroam
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/sites-available/eduroam-inner-tunnel  sites-available/
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 7.5 แก้ไขไฟล์ mods-available/ldap-eduroam
 
 โดยปรับแก้ทุกจุดให้ถูกต้อง สัมพันธ์กับ LDAP server
 
@@ -1283,7 +1433,21 @@ server ต้องเป็นชื่อเครื่องที่ตร�
 
 ห้ามใช้การ bind แบบไม่ระบุตัวตน จากการทดสอบกับ slapd ของ Debian 13 ด้วย ACL ตั้งต้น ผู้ใดก็อ่าน sambaNTPassword ได้ และ NT Hash ใช้แทนรหัสผ่านได้ ให้สร้างบัญชีและจำกัดสิทธิ์ตามขั้นก่อนหน้า
 
-### เปิดใช้งานโมดูล ldap-eduroam
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/mods-available/ldap-eduroam  mods-available/
+scp $SRC/certs/ldap-ca.pem  certs/
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 7.6 เปิดใช้งานโมดูล ldap-eduroam
 
 ```
 cd /etc/freeradius/3.0/mods-enabled
@@ -1293,7 +1457,7 @@ cd /etc/freeradius/3.0/mods-enabled
 ln -s ../mods-available/ldap-eduroam
 ```
 
-### เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
+### 7.7 เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
 
 ```
 cd /etc/freeradius/3.0
@@ -1306,7 +1470,7 @@ Configuration appears to be OK
 ```
 
 
-### ทดสอบการทำงานด้วยผู้ใช้จาก LDAP Server
+### 7.8 ทดสอบการทำงานด้วยผู้ใช้จาก LDAP Server
 
 หน้าจอที่ 1
 
@@ -1339,13 +1503,13 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
   	Value: 4f334b7622ec20537163ac31c1926d84
 ```
 
-## 5) การติดตั้งโดยมี MySQL เป็นฐานข้อมูลบัญชีผู้ใช้
+## 8. การติดตั้งโดยมี MySQL เป็นฐานข้อมูลบัญชีผู้ใช้
 
 เป็นการติดตั้งและกำหนดคุณสมบัติพื้นฐานให้ RADIUS Server สามารถทำงานโดยเข้าถึงฐานข้อมูลผู้ใช้ที่เก็บไว้ในเซิร์ฟเวอร์ MySQL
 
 ข้อมูลบัญชีผู้ใช้ที่เก็บในรูปแบบของฐานข้อมูลนั้น สามารถมีโครงสร้างใดก็ได้ ขึ้นอยู่กับมหาวิทยลัยออกแบบและจัดเก็บ แต่ในคู่มือนี้ จะอ้างอิงรูปแบบการจัดเก็บข้อมูลตามวิธีการพื้นฐานของ freeradius-mysql
 
-### โครงสร้างข้อมูลใน MySQL Server
+### 8.1 โครงสร้างข้อมูลใน MySQL Server
 
 องค์ประกอบพื้นฐานที่สุดของการจัดเก็บข้อมูลบัญชีผู้ใช้ ตามรูปแบบของ freeradius-mysql นั้น ข้อมูลผู้ใช้จะเก็บไว้ในตาราง ชื่อ radcheck มีรูปแบบของข้อมูลผู้ใช้ ดังนี้
 
@@ -1365,7 +1529,7 @@ mysql> select * from radcheck;
 +----+----------+-------------+----+----------------------+
 ```
 
-### ติดตั้งแพคเกจ freeradius-mysql
+### 8.2 ติดตั้งแพคเกจ freeradius-mysql
 
 ติดตั้ง module เสริม เพื่อให้ freeradius เข้าถึงข้อมูลจาก MySQL ได้
 
@@ -1373,7 +1537,7 @@ mysql> select * from radcheck;
  apt-get install freeradius-mysql -y
 ```
 
-### แก้ไขไฟล์ sites-available/eduroam-inner-tunnel
+### 8.3 แก้ไขไฟล์ sites-available/eduroam-inner-tunnel
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -1433,7 +1597,20 @@ authenticate {
 ...
 ```
 
-### แก้ไขไฟล์ mods-available/sql-eduroam
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/sites-available/eduroam-inner-tunnel  sites-available/
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 8.4 แก้ไขไฟล์ mods-available/sql-eduroam
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -1466,7 +1643,20 @@ sql sql-eduroam {
 }
 ```
 
-### แก้ไขไฟล์ mods-config/sql/main/mysql/queries-eduroam.conf
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/mods-available/sql-eduroam  mods-available/
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 8.5 แก้ไขไฟล์ mods-config/sql/main/mysql/queries-eduroam.conf
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -1522,7 +1712,21 @@ authorize_reply_query = "\
 ...
 ```
 
-### เปิดใช้งานโมดูล sql-eduroam
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/mods-config/sql/main/mysql/queries-eduroam.conf \
+    mods-config/sql/main/mysql/
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 8.6 เปิดใช้งานโมดูล sql-eduroam
 
 ```
 cd /etc/freeradius/3.0/mods-enabled
@@ -1532,7 +1736,7 @@ cd /etc/freeradius/3.0/mods-enabled
 ln -s ../mods-available/sql-eduroam
 ```
 
-### เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
+### 8.7 เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
 
 ```
 cd /etc/freeradius/3.0
@@ -1545,7 +1749,7 @@ Configuration appears to be OK
 ```
 
 
-### ทดสอบการทำงานด้วยผู้ใช้จาก MySQL
+### 8.8 ทดสอบการทำงานด้วยผู้ใช้จาก MySQL
 
 หน้าจอที่ 1
 
@@ -1578,7 +1782,7 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
   	Value: 4f334b7622ec20537163ac31c1926d84
 ```
 
-## 6) การติดตั้งโดยใช้ Microsoft NPS เป็นกลางเข้าถึงฐานข้อมูลบัญชีผู้ใช้
+## 9. การติดตั้งโดยใช้ Microsoft NPS เป็นกลางเข้าถึงฐานข้อมูลบัญชีผู้ใช้
 
 กรณีที่สถาบันมีบัญชีผู้ใช้อยู่ใน Microsoft Active Directory บนเครื่อง Microsoft Windows Server 2012 ขึ้นไป จะมีโปรแกรมที่เป็นช่องทางในการเข้าถึงฐานข้อมูลบัญชีผู้ใช้โดยไม่ต้องเข้าถึงบริการ Microsoft Active Directory โดยตรง โปรแกรมที่ Microsoft พัฒนาขึ้นมาให้ใช้นี้คือ Microsoft NPS (Network Policy Service)
 
@@ -1588,13 +1792,13 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 
 ในคู่มือนี้จะแนะนำการกำหนดคุณสมบัติโดยมี Microsoft Active Directory อยู่แล้ว จึงเหลือขั้นตอนการดำเนินการ 2 ส่วน และ 1 ส่วนเสริม ประกอบด้วย
 
-1. การติดตั้งและกำหนดคุณสมบัติของโปรแกรม Microsoft NPS (6.1 - 6.3)
+1. การติดตั้งและกำหนดคุณสมบัติของโปรแกรม Microsoft NPS (9.1 - 9.3)
 
-2. (เสริม) เพิ่ม Realm ให้ Active Directory (6.4 - 6.6)
+2. (เสริม) เพิ่ม Realm ให้ Active Directory (9.4 - 9.6)
 
-3. การกำหนดคุณสมบัติโปรแกรม freeradius (6.7 - 6.11)
+3. การกำหนดคุณสมบัติโปรแกรม freeradius (9.7 - 9.11)
 
-### เพิ่มบริการ Microsoft Network Policy and Access Service ใน Microsoft Windows Server
+### 9.1 เพิ่มบริการ Microsoft Network Policy and Access Service ใน Microsoft Windows Server
 
 - ที่โปรแกรม **Server Manager** คลิกรายการ **Dashboard** ที่รายการด้านซ้าย
 
@@ -1636,7 +1840,7 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 
 ![ภาพประกอบ](images/fig-08.png)
 
-### สร้าง Self-signed Certificate
+### 9.2 สร้าง Self-signed Certificate
 
 - เปิดโปรแกรม **Windows PowerShell**
 
@@ -1646,7 +1850,7 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 PS C:\> New-SelfSignedCertificate -DnsName eduroam.uxx.ac.th -CertStoreLocation cert:\LocalMachine\My -NotAfter (Get-Date).AddYears(10)
 ```
 
-### กำหนดคุณสมบัติ Microsoft Network Policy Service
+### 9.3 กำหนดคุณสมบัติ Microsoft Network Policy Service
 
 - ที่โปรแกรม **Server Manager** ที่เมนูด้านบนขวา คลิกเมนู **Tools** >> **Network Policy Service**
 
@@ -1714,7 +1918,7 @@ PS C:\> New-SelfSignedCertificate -DnsName eduroam.uxx.ac.th -CertStoreLocation 
 
 ![ภาพประกอบ](images/fig-22.png)
 
-### เพิ่ม Realm ให้ Active Directory
+### 9.4 เพิ่ม Realm ให้ Active Directory
 
 กรณีที่มีการประกาศ Active Directory โดยมี Realm หรือชื่อในโครงสร้าง (Forest) ไม่ตรงกับการใช้งานของ eduroam จำเป็นต้องทำให้ Active Directory มี Realm ตรง หรือใช้วิธีการเพิ่ม Realm เข้าไปในโครงสร้างเดิม
 
@@ -1728,7 +1932,7 @@ PS C:\> New-SelfSignedCertificate -DnsName eduroam.uxx.ac.th -CertStoreLocation 
 
 ![ภาพประกอบ](images/fig-24.png)
 
-### แก้ไข Realm ให้บัญชีผู้ใช้
+### 9.5 แก้ไข Realm ให้บัญชีผู้ใช้
 
 โดยปกติบัญชีผู้ใช้ใน Active Directory จะมี Realm ตามชื่อในโครงสร้าง (Forest) เดิม แต่หากต้องการใช้เป็นบัญชีของ eduroam จำเป็นต้องแก้ไข Realm ของบัญชีผู้ใช้ด้วย โดยการเปลี่ยนจาก Realm เดิมไปเป็น Realm ใหม่
 
@@ -1744,7 +1948,7 @@ PS C:\> New-SelfSignedCertificate -DnsName eduroam.uxx.ac.th -CertStoreLocation 
 
 ![ภาพประกอบ](images/fig-26.png)
 
-### เพิ่ม Realm ให้ Active Directory และแก้ไข Realm ให้บัญชีผู้ใช้ทั้งระบบด้วย Script
+### 9.6 เพิ่ม Realm ให้ Active Directory และแก้ไข Realm ให้บัญชีผู้ใช้ทั้งระบบด้วย Script
 
 เพิ่ม Realm (UPN suffix) ให้ Active Directory และแก้ไข Realm ให้บัญชีผู้ใช้ทั้ง OU ด้วยคำสั่ง PowerShell บนเครื่อง Domain Controller (โมดูล ActiveDirectory) แก้ชื่อ OU ให้ตรงกับโครงสร้างของสถาบัน
 
@@ -1754,7 +1958,7 @@ PS C:\> Get-ADUser -Filter * -SearchBase "OU=Users,DC=uxx,DC=local" |
     ForEach-Object { Set-ADUser $_ -UserPrincipalName ($_.SamAccountName + "@uxx.ac.th") }
 ```
 
-### แก้ไขไฟล์ radiusd.conf
+### 9.7 แก้ไขไฟล์ radiusd.conf
 
 เพิ่มเฉพาะสองบรรทัด $INCLUDE ตามตัวอย่าง ห้ามนำไฟล์ radiusd.conf จากที่อื่นมาทับ เพราะ radiusd.conf ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS
 
@@ -1785,7 +1989,7 @@ $INCLUDE clients.conf
 $INCLUDE clients-eduroam.conf
 ```
 
-### แก้ไขไฟล์ proxy-eduroam.conf
+### 9.8 แก้ไขไฟล์ proxy-eduroam.conf
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -1854,7 +2058,20 @@ realm nps.uxx.ac.th {
 }
 ```
 
-### แก้ไขไฟล์ sites-available/eduroam
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/proxy-eduroam.conf  .
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 9.9 แก้ไขไฟล์ sites-available/eduroam
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -1889,7 +2106,20 @@ authorize {
 }
 ```
 
-### ทดสอบตรวจสอบบัญชีผู้ใช้จาก Microsoft NPS โดยตรง
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/sites-available/eduroam  sites-available/
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 9.10 ทดสอบตรวจสอบบัญชีผู้ใช้จาก Microsoft NPS โดยตรง
 
 ```
 cd /etc/freeradius/3.0/tool
@@ -1913,7 +2143,7 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
   	Value: 4f334b7622ec20537163ac31c1926d84
 ```
 
-### ทดสอบการทำงานด้วยผู้ใช้จากเครื่อง RADIUS ไปยัง Microsoft NPS
+### 9.11 ทดสอบการทำงานด้วยผู้ใช้จากเครื่อง RADIUS ไปยัง Microsoft NPS
 
 หน้าจอที่ 1
 
@@ -1947,9 +2177,9 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
   	Value: 4f334b7622ec20537163ac31c1926d84
 ```
 
-## การติดตั้ง Wireless Controller หรือ Anonymous Access Point ร่วมกับ RADIUS Server
+## 10. การติดตั้ง Wireless Controller หรือ Anonymous Access Point ร่วมกับ RADIUS Server
 
-### RADIUS Server: แก้ไขไฟล์ clients-local.conf
+### 10.1 RADIUS Server: แก้ไขไฟล์ clients-local.conf
 
 เพิ่ม IP address หรือเครือข่ายของ Anonymous Access Point
 
@@ -1986,7 +2216,20 @@ client 192.168.0.0/24 {
 }
 ```
 
-### Cisco Wireless Controller
+**ถ้า realm มีหลายเครื่อง** แก้ที่ radius1 เครื่องเดียว แล้วสำเนาไปเครื่องอื่นแทนการแก้ซ้ำทีละเครื่อง (ดูหัวข้อ 3.19) ตัวอย่างคำสั่งที่เครื่อง radius2
+
+```
+# ที่เครื่อง radius2
+cd /etc/freeradius/3.0
+SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
+
+scp $SRC/clients-local.conf  .
+
+./script-fix-permissions
+freeradius -XC
+```
+
+### 10.2 Cisco Wireless Controller
 
 1.  Add/Edit RADIUS profile
 
@@ -2065,7 +2308,7 @@ Interim Update: [/]
 
 ![ภาพประกอบ](images/fig-36.png)
 
-### Aruba Wireless Controller
+### 10.3 Aruba Wireless Controller
 
 1.  Create RADIUS Server profile
 
@@ -2133,13 +2376,13 @@ Configuration > Wireless > AP Configuration > AP Group
 
 ![ภาพประกอบ](images/fig-51.png)
 
-## การตรวจวิเคราะห์และตรวจสอบการทำงานของ RADIUS Server
+## 11. การตรวจวิเคราะห์และตรวจสอบการทำงานของ RADIUS Server
 
 การทำงานของ RADIUS Server นั้น จะมีการรับข้อมูลการร้องขอการเข้าถึง (Access-Request) จากภายนอก และส่งต่อเป็นลำดับขั้นการทำงานตามลำดับที่ประกาศไว้ในไฟล์คุณสมบัติ โดยลำดับขั้นสำคัญจะอยู่ในไฟล์ไซต์ที่ประกาศใช้ ประกอบด้วยไฟล์ sites-enabled/eduroam และไฟล์ sites-enabled/eduroam-inner-tunnel
 
 เมื่อ RADIUS Server ได้รับการร้องขอ จะนำข้อมูลการร้องขอเข้าไปประมวลผลตามขั้นตอนในไฟล์ sites-enabled/eduroam เป็นไฟล์แรก และอาจส่งต่อไปยังการประมวลผลภายในในไฟล์ sites-enabled/eduroam-inner-tunnel หรือส่งต่อไปยัง RADIUS Server เครื่องถัดไป
 
-### 1.  การเขียนภาษา unlang ใช้ใน RADIUS Server
+### 11.1 การเขียนภาษา unlang ใช้ใน RADIUS Server
 
 ผู้ใช้สามารถเขียนภาษา unlang เพื่อประมวลผลข้อมูลและตัดสินใจการทำงานได้  เช่น เชียนเพื่อการตรวจสอบรูปแบบบัญชีผู้ใช้ให้เหมาะสม หรือเป็นไปตามกฎของการใช้บริการ eduroam เป็นต้น
 
@@ -2236,7 +2479,7 @@ Realm := "eduroam"
 }
 ```
 
-### 2.  การคัดกรองบัญชีผู้ใช้ที่ไม่เหมาะสม
+### 11.2 การคัดกรองบัญชีผู้ใช้ที่ไม่เหมาะสม
 
 ไฟล์ eduroam-realm-checks.conf ฉบับปัจจุบันแบ่งเป็นสามหมวด
 
@@ -2266,7 +2509,7 @@ $INCLUDE ${confdir}/eduroam-realm-checks.conf
 }
 ```
 
-### 3. การกำหนดเครือข่ายให้เหมาะสมกับผู้ใช้ที่ต่างกัน
+### 11.3 การกำหนดเครือข่ายให้เหมาะสมกับผู้ใช้ที่ต่างกัน
 
 หากต้องการผู้ใช้ต่างการถูกทำให้เชื่อมต่อเข้ากับเครือข่ายที่ต่างกัน สามารถทำได้โดยการส่งข้อมูลหมายเลข VLAN จาก RADIUS Server ไปยัง Wireless Controller (WLC) หรือ Access Point (AP) ได้ ทั้งนี้ ที่ WLC หรือ AP จะต้องประกาศ VLAN ด้วยหมายเลขที่ตรงกับที่ตอบกลับโดย RADIUS Server ตัวอย่างเช่น ต้องการแยกระหว่างอาจารย์ (User-Name: txxxxxx) กับนักศึกษา (User-Name: sxxxxxx) ให้ใช้เครือข่ายที่ต่างกันดังผังเครือข่าย
 
@@ -2302,7 +2545,7 @@ post-auth {
 
 eduroam-inner-tunnel ส่งชื่อภายในกลับใน Access-Accept ไปยังผู้ให้บริการปลายทาง (SP) เพื่อให้ SP ติดตามการใช้งานที่ผิดนโยบายได้ ถ้าสถาบันไม่ต้องการเปิดเผยชื่อจริงกับ SP ให้ลบบล็อก update outer.reply { User-Name = ... } ใน post-auth ของ eduroam-inner-tunnel (การกำหนด VLAN ตามตัวอย่างนี้จะใช้ไม่ได้)
 
-### 4. การดูกิจกรรมการทำงานของโปรแกรมโดยละเอียด (Full debuging)
+### 11.4 การดูกิจกรรมการทำงานของโปรแกรมโดยละเอียด (Full debuging)
 
 การตรวจสอบการทำงานของโปรแกรม RADIUS Server ว่าทำงานอย่างถูกต้องหรือไม่นั้น วิธีที่ดีที่สุดคือการสั่งรันโปรแกรมแบบ full debuging โปรแกรมจะพิมพ์ผลการทำงาน หรือกิจกรรมที่เกิดขึ้นโดยละเอียออกทางจอภาพ ในเครื่องหนึ่งเครื่องจะสามารถรันโปรแกรม RADIUS Server ได้เพียงหนึ่งโปรแกรม ดังนั้น หากจะรันโปรแกรมแบบ full debuging จะต้องปิดโปรแกรมเดิมก่อน และสิ้นสุดด้วยการพิมพ์ CTRL+C การดำเนินการเป็นดังนี้
 
@@ -2343,7 +2586,7 @@ grep "^(32)" /root/radius-debug.txt    # request number 32 only
 (32)   Using Post-Auth-Type Reject
 ```
 
-### 5. การบันทึกกิจกรรมใน Log
+### 11.5 การบันทึกกิจกรรมใน Log
 
 คุณสมบัติเกี่ยวกับการบันทึกกิจกรรมการทำงานที่กำหนดไว้การติดตั้งนี้ ใช้ไฟล์โมดูลเดิม และมีตำแหน่งการบันทึกตามค่าดั้งเดิมของ RADIUS Server ประกอบด้วย
 
@@ -2429,7 +2672,7 @@ Mon Oct 26 15:33:43 2015
     	Proxy-State = 0x39
 ```
 
-### 6. ข้อความผิดพลาดที่พบบ่อยและวิธีแก้
+### 11.6 ข้อความผิดพลาดที่พบบ่อยและวิธีแก้
 
 ข้อความต่อไปนี้พบจริงระหว่างทดสอบคู่มือกับ freeradius 3.2.7 บน Debian 13 ดูได้จากผล freeradius -XC หรือ freeradius -X
 
@@ -2442,16 +2685,18 @@ Mon Oct 26 15:33:43 2015
 | WARNING: Outer and inner identities are the same | ผู้ใช้ไม่ได้ตั้ง outer identity นิรนาม | แนะนำ anonymous@<realm> (ไม่ใช่ข้อผิดพลาด) |
 | Your User-Name is invalid (no realm) | ชื่อผู้ใช้ไม่มี @realm | ใส่ realm |
 | Your realm is invalid (looks like a Gmail domain) | realm ลงท้าย .com หรือ .co.xx | ใช้ realm ของสถาบัน |
-| Unknown sub-realm - zzz.uxx.ac.th | Sub-realm ไม่ได้ประกาศใน proxy-eduroam.conf | เพิ่ม home_server, pool และ realm ตามบทที่ 3 |
+| Unknown sub-realm - zzz.uxx.ac.th | Sub-realm ไม่ได้ประกาศใน proxy-eduroam.conf | เพิ่ม home_server, pool และ realm ตามบทที่ 5 |
 | Could not start TLS: Connect error (ldap) | ca_file ไม่ใช่ CA ของ LDAP server | ใช้ CA ที่ถูกต้อง |
 | hostname does not match name in peer certificate (ldap) | server ไม่ตรงกับชื่อในใบรับรองของ LDAP server | ใช้ชื่อเครื่องตามใบรับรอง |
 | TH:invalid type in 'policy' configuration (bootstrap) | แก้ countryName = match ในส่วน [policy_match] | แก้เฉพาะส่วน [certificate_authority], [server], [client] |
 
-### 7. สถิติการทำงานจาก status server
+### 11.7 สถิติการทำงานจาก status server
 
 ไซต์ eduroam-status เปิดพอร์ต 18121 ที่ 127.0.0.1 สำหรับขอสถิติการทำงาน ใช้ secret ที่ตั้งไว้ในไฟล์ sites-available/eduroam-status
 
 ```
+grep secret /etc/freeradius/3.0/sites-available/eduroam-status
+
 echo "Message-Authenticator = 0x00, FreeRADIUS-Statistics-Type = 1, Response-Packet-Type = Access-Accept" | \
   radclient -x 127.0.0.1:18121 status <STATUS-SECRET>
 --------
@@ -2464,7 +2709,7 @@ FreeRADIUS-Total-Auth-Dropped-Requests = 0
 
 การยืนยันตัวตนแบบ EAP หนึ่งครั้งใช้ Access-Challenge หลายรอบ จึงเห็น Challenges มากกว่า Accepts หลายเท่าเป็นเรื่องปกติ ค่าที่ควรเฝ้าดูคือ Rejects ที่เพิ่มเร็วผิดปกติ (รหัสผ่านผิดหรือถูกโจมตี) และ Dropped, Malformed, Invalid ที่ไม่เป็น 0 (ไคลเอนต์ตั้ง secret ผิดหรือส่งแพคเก็ตเสีย)
 
-### 8. ทดสอบเส้นทางโดยไม่ต้องมีเครื่องปลายทาง
+### 11.8 ทดสอบเส้นทางโดยไม่ต้องมีเครื่องปลายทาง
 
 ใช้ตรวจว่า realm ใดถูกส่งไปที่ใด โดยไม่ส่งคำขอออกนอกเครื่อง สร้างไซต์จำลองที่ตอบกลับพร้อมข้อความบอกตัวเอง แล้วชี้ home server ไปที่ไซต์นั้นชั่วคราว (ipaddr = 127.0.0.1 port = 11813)
 
@@ -2490,9 +2735,9 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 
 ใช้ radtest แบบ PAP ได้เฉพาะการตรวจเส้นทาง ผู้ใช้ภายในสถาบันจะได้ Access-Reject เพราะไซต์ eduroam รับเฉพาะ EAP ซึ่งเป็นปกติ ลบไซต์จำลองและคืนค่า home server ทุกครั้งหลังทดสอบ
 
-## การบำรุงรักษาระบบ
+## 12. การบำรุงรักษาระบบ
 
-### ใบรับรอง
+### 12.1 ใบรับรอง
 
 ดูวันหมดอายุด้วย ./script-check รายการ cert.expiry ซึ่งขึ้นข้อสังเกตเมื่อเหลืออายุไม่ถึง 60 วัน และขึ้นว่าไม่ผ่านเมื่อหมดอายุแล้ว
 
@@ -2500,9 +2745,9 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 
 การเปลี่ยน CA มีผลกับอุปกรณ์ของผู้ใช้ที่ติดตั้ง CA เดิมไว้ ซึ่งจะใช้งานไม่ได้จนกว่าจะติดตั้ง CA ใหม่ จึงต้องวางแผนแจ้งผู้ใช้ล่วงหน้า ส่วนการต่ออายุใบรับรองเซิร์ฟเวอร์ภายใต้ CA เดิมไม่กระทบผู้ใช้
 
-ถ้า realm มีเซิร์ฟเวอร์หลายเครื่อง ต้องเปลี่ยนให้ตรงกันทุกเครื่อง ตามเหตุผลในหัวข้อ สร้างไฟล์ Certificate
+ถ้า realm มีเซิร์ฟเวอร์หลายเครื่อง ต้องเปลี่ยนให้ตรงกันทุกเครื่อง ตามเหตุผลในหัวข้อ 3.15 สร้างไฟล์ Certificate
 
-### การเปลี่ยน secret
+### 12.2 การเปลี่ยน secret
 
 shared secret กับ NRO เปลี่ยนที่ site.conf ช่อง NRO_SECRET แล้วรัน ./script-generate ซึ่งกระจายให้ครบทั้งสี่จุดเอง ต้องนัดเวลากับผู้ดูแล eduroam-TH เพราะต้องเปลี่ยนพร้อมกันทั้งสองฝ่าย ระหว่างที่ค่าไม่ตรงกัน การยืนยันตัวตนข้ามสถาบันจะใช้งานไม่ได้
 
@@ -2510,7 +2755,7 @@ secret ของอุปกรณ์เครือข่ายของสถ�
 
 หลังเปลี่ยนทุกครั้งให้รัน ./script-fix-permissions แล้ว freeradius -XC แล้ว ./script-check
 
-### การอัปเกรดชุดคอนฟิกรุ่นใหม่
+### 12.3 การอัปเกรดชุดคอนฟิกรุ่นใหม่
 
 ```
 cd /etc/freeradius/3.0
@@ -2534,15 +2779,15 @@ freeradius -XC
 
 หลังอัปเกรดให้เทียบ site.conf.example รุ่นใหม่กับ site.conf ของตัวเอง เพื่อดูว่ามีค่าใหม่ที่ต้องกรอกเพิ่มหรือไม่
 
-## ภาคผนวก สำหรับผู้จัดอบรม
+## 13. ภาคผนวก สำหรับผู้จัดอบรม
 
-### การจัดสภาพแวดล้อมแล็บ
+### 13.1 การจัดสภาพแวดล้อมแล็บ
 
 แล็บต้องมี NRO จำลองสองเครื่อง ไม่ใช่เครื่องเดียว เพราะชุดคอนฟิกตั้ง keyed-balance ไปที่สองเครื่อง ถ้ามี NRO จำลองเครื่องเดียว ผู้เข้าอบรมจะทดสอบการกระจายภาระและการทำงานต่อเมื่อเครื่องหนึ่งล่มไม่ได้เลย และจะไม่เห็นว่าทำไมต้องลงทะเบียน client สองรายการ
 
 ไม่ต้องจำลองการส่งต่อขาออกของ nro2 ผ่าน nro1 ซึ่งเป็นงานชั่วคราวเฉพาะช่วง cut-off และฝั่งสถาบันไม่ต้องรู้เรื่องนั้นเลย สถาบันตั้ง home server สองเครื่องตามปกติ
 
-### จำลอง wireless controller โดยไม่ต้องมีอุปกรณ์
+### 13.2 จำลอง wireless controller โดยไม่ต้องมีอุปกรณ์
 
 แล็บไม่มี wireless controller ให้ใช้ แต่ทดสอบการลงทะเบียน client ได้ครบวงจร โดยให้ผู้เข้าอบรมเพิ่ม client ใน clients-local.conf ด้วยที่อยู่ไอพีของ VM ตัวเอง ไม่ใช่ 127.0.0.1 แล้วยิงทดสอบจากที่อยู่นั้น
 
@@ -2559,7 +2804,7 @@ cd /etc/freeradius/3.0/tool
 
 คำขอจะเข้ามาด้วยที่อยู่ต้นทางเป็นที่อยู่ของ VM ซึ่งตรงกับ client ที่เพิ่งเพิ่ม เท่ากับจำลองการลงทะเบียน wireless controller ได้ครบ ให้ลองทำพังสองกรณีด้วย คือกรณี secret ไม่ตรง และกรณีลืมลงทะเบียน client เพื่อให้เห็นความต่างของอาการ
 
-### แบบฝึกหัดพังของจริง
+### 13.3 แบบฝึกหัดพังของจริง
 
 ให้ผู้สอนทำพังทีละอย่าง แล้วให้ผู้เข้าอบรมใช้ ./script-check หาและซ่อมเอง
 
@@ -2572,7 +2817,7 @@ cd /etc/freeradius/3.0/tool
 
 แบบฝึกหัดนี้สำคัญกว่าการอธิบายโครงสร้างเปล่า ๆ เพราะเป็นสิ่งที่ตัดสินว่าสถาบันจะโทรหาผู้ดูแลหรือซ่อมเองได้
 
-### การจัดสรรเวลา
+### 13.4 การจัดสรรเวลา
 
 ตัวสร้างคอนฟิกคืนเวลาจากช่วงพิมพ์คอนฟิกและตามหา typo มาให้ ให้นำเวลาที่ได้คืนไปลงกับสองเรื่อง คือการอ่านผลของ freeradius -X ซึ่งเป็นทักษะที่ไม่มีเครื่องมือแทนได้ และแบบฝึกหัดพังของจริงข้างบน
 

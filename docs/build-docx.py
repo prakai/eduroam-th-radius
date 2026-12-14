@@ -298,8 +298,9 @@ while i < len(lines):
         continue
 
     if st_l.startswith("#"):
-        lvl = min(len(st_l) - len(st_l.lstrip("#")), 3)
-        txt = st_l[lvl:].strip()
+        hashes = len(st_l) - len(st_l.lstrip("#"))
+        lvl = min(hashes, 3)  # #### ขึ้นไปใช้สไตล์ Heading 3 แต่ต้องตัด # ออกให้ครบ
+        txt = st_l[hashes:].strip()
         # ใช้สไตล์หัวข้อจริงของ Word เพื่อให้บานหน้าต่างนำทางและสารบัญอัตโนมัติใช้ได้
         p = doc.add_paragraph(style="Heading %d" % lvl)
         pf = p.paragraph_format

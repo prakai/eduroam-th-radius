@@ -227,7 +227,7 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 |---|---|
 | wireless controller และ AP ของสถาบัน | `clients-local.conf` |
 | เซิร์ฟเวอร์ของ sub-realm | `clients-eduroam.conf` และ `proxy-eduroam.conf` ต้องเพิ่มคู่กันทั้งสองไฟล์ |
-| secret ของ status server | `sites-available/eduroam-status` · คู่มือให้สุ่มด้วย `sed` ไม่ต้องคิดเอง |
+| secret ของ status server | `sites-available/eduroam-status` · เว้น `STATUS_SECRET` ใน `site.conf` ว่างไว้ ตัวสร้างสุ่มให้และคงค่าเดิมเมื่อรันซ้ำ |
 
 ---
 

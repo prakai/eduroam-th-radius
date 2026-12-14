@@ -206,6 +206,12 @@ def validate(v):
             warn("%s is still the example value (%s). It would appear in the "
                  "certificate your users see." % (key, val))
 
+    scn = v.get("SERVER_CN", "")
+    if scn and not re.match(r"^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$", scn):
+        warn("SERVER_CN (%s) is not a domain name. User devices check the "
+             "server by name, so use one such as radius.%s, or leave it empty."
+             % (scn, realm or "<realm>"))
+
     email = v.get("ORG_EMAIL", "")
     if email and realm and not email.endswith("@" + realm):
         warn("ORG_EMAIL (%s) does not end with @%s. Check that it is correct."
@@ -397,6 +403,53 @@ def patch_cert_cnf(path, v, key_password, common_name, dry_run):
     return new
 
 
+def patch_server_san(path, name, dry_run):
+    """Put  subjectAltName = DNS:<name>  in [ xpserver_ext ] of xpextensions.
+
+    The Makefile signs server.csr with  -extensions xpserver_ext -extfile
+    xpextensions, so this is the section that reaches server.pem.
+    [alt_names] in server.cnf does not: it is only read through
+    req_extensions = v3_req, which the package leaves commented out because
+    v3_req also holds authorityKeyIdentifier, and OpenSSL 3 refuses that in a
+    request ("no issuer certificate").
+    """
+    if not os.path.exists(path):
+        warn("%s not found, subjectAltName not set" % path)
+        return None
+    with open(path, encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
+    want = "subjectAltName = DNS:%s" % name
+    out, section, done = [], None, False
+    for line in lines:
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            if section == "xpserver_ext" and not done:
+                while out and not out[-1].strip():
+                    out.pop()
+                out += [want, ""]
+                done = True
+            section = re.sub(r"[\s\[\]]", "", s)
+        elif section == "xpserver_ext" and re.match(r"^subjectAltName\s*=", s):
+            if not done:
+                out.append(want)
+                done = True
+            continue
+        out.append(line)
+    if section == "xpserver_ext" and not done:
+        while out and not out[-1].strip():
+            out.pop()
+        out += [want, ""]
+        done = True
+    if not done:
+        warn("%s has no [ xpserver_ext ] section, subjectAltName not set" % path)
+        return None
+    new = "\n".join(out)
+    if not dry_run:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(new)
+    return new
+
+
 # -------------------------------------------------------------------- main
 
 def main():
@@ -551,8 +604,11 @@ def main():
     if os.path.isdir(certs):
         patch_cert_cnf(os.path.join(certs, "ca.cnf"), v,
                        v["CA_KEY_PASSWORD"], v.get("CA_CN", ""), dry_run)
+        server_name = v.get("SERVER_CN") or "radius." + v["REALM"]
         patch_cert_cnf(os.path.join(certs, "server.cnf"), v,
-                       v["SERVER_KEY_PASSWORD"], v.get("SERVER_CN", ""), dry_run)
+                       v["SERVER_KEY_PASSWORD"], server_name, dry_run)
+        patch_server_san(os.path.join(certs, "xpextensions"), server_name,
+                         dry_run)
         patch_cert_cnf(os.path.join(certs, "client.cnf"), v,
                        v["SERVER_KEY_PASSWORD"], v.get("ORG_EMAIL", ""), dry_run)
         if os.path.exists(os.path.join(certs, "server.pem")):
@@ -572,7 +628,7 @@ def main():
     for dst, state in planned:
         print("  %-42s %s" % (dst, state))
     if os.path.isdir(certs):
-        print("  %-42s %s" % ("certs/ca.cnf, server.cnf, client.cnf",
+        print("  %-42s %s" % ("certs/*.cnf, xpextensions",
                               "values set"))
 
     if warnings:

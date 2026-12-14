@@ -489,7 +489,7 @@ cd ..
 
 ### 3.15 สร้างไฟล์ Certificate
 
-ถ้า realm ของสถาบันมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง ทุกเครื่องต้องใช้ใบรับรองใบเดียวกันและกุญแจเดียวกัน ห้ามรัน bash bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน ให้สร้างบนเครื่องแรก แล้วสำเนาเฉพาะ certs/server.pem และ certs/ca.pem ไปเครื่องที่เหลือ พร้อมใช้ site.conf ที่มีค่าเหมือนกัน ขั้นตอนเต็มอยู่ในหัวข้อ 3.19 เครื่องที่สองของ realm เดียวกัน
+ถ้า realm ของสถาบันมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง ทุกเครื่องต้องใช้ใบรับรองใบเดียวกันและกุญแจเดียวกัน ห้ามรัน bash bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน ให้สร้างบนเครื่องแรก แล้วสำเนาทั้งไดเร็กทอรี่ certs ไปเครื่องที่เหลือ พร้อมใช้ site.conf ที่มีค่าเหมือนกัน ขั้นตอนเต็มอยู่ในหัวข้อ 3.19 เครื่องที่สองของ realm เดียวกัน
 
 เหตุผลคืออุปกรณ์ของผู้ใช้จำใบรับรองและชื่อเซิร์ฟเวอร์ที่เคยยอมรับไว้ ถ้าสองเครื่องยื่นใบที่ต่างกัน ผู้ใช้จะถูกถามยืนยันใหม่หรือเชื่อมต่อไม่ได้เมื่อคำขอสลับไปอีกเครื่อง และอาการจะโผล่เฉพาะผู้ใช้บางคนเป็นบางครั้ง ซึ่งหาสาเหตุยากมาก
 
@@ -615,8 +615,8 @@ private_key_password = <KEY-PASSWORD>
 cd /etc/freeradius/3.0
 SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
 
-scp $SRC/certs/server.pem  certs/
-scp $SRC/certs/ca.pem  certs/
+ssh root@radius1.uxx.ac.th "tar cf - -C /etc/freeradius/3.0 certs" | \
+    tar xf - -C /etc/freeradius/3.0
 scp $SRC/mods-available/eap-eduroam  mods-available/
 
 ./script-fix-permissions
@@ -709,13 +709,12 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 
 ติดตั้งตามคู่มือทุกขั้นตอนตามปกติ ไม่มีอะไรต่างจากการมีเครื่องเดียว เมื่อถึงขั้นสร้างใบรับรองก็รัน bash bootstrap ตามปกติ
 
-เมื่อเสร็จแล้วตรวจว่าได้ไฟล์ที่ต้องสำเนาครบสามไฟล์
+เมื่อเสร็จแล้วตรวจว่ามี site.conf และไดเร็กทอรี่ certs ที่มีใบรับรองครบ (ca.pem, ca.key, server.pem)
 
 ```
 # ที่เครื่อง radius1
 ls -l /etc/freeradius/3.0/site.conf
-ls -l /etc/freeradius/3.0/certs/server.pem
-ls -l /etc/freeradius/3.0/certs/ca.pem
+ls -l /etc/freeradius/3.0/certs
 ```
 
 #### 3.19.2 ทำที่ radius2
@@ -736,14 +735,26 @@ scp root@radius1.uxx.ac.th:/etc/freeradius/3.0/site.conf .
 chmod 600 site.conf
 ./script-generate
 
-scp root@radius1.uxx.ac.th:/etc/freeradius/3.0/certs/server.pem certs/
-scp root@radius1.uxx.ac.th:/etc/freeradius/3.0/certs/ca.pem     certs/
+ssh root@radius1.uxx.ac.th "tar cf - -C /etc/freeradius/3.0 certs" | \
+    tar xf - -C /etc/freeradius/3.0
 
 ./script-fix-permissions
 freeradius -XC
 ```
 
-สำเนาเพียงสองไฟล์นี้พอ ไม่ต้องสำเนาทั้งไดเร็กทอรี่ certs เพราะในนั้นยังมีไฟล์ที่ใช้สำหรับออกใบรับรองใบใหม่ ซึ่งไม่ได้ใช้ตอนให้บริการ เก็บไว้ที่ radius1 เครื่องเดียวจะปลอดภัยกว่า
+สำเนาทั้งไดเร็กทอรี่ certs เพื่อให้ไฟล์ที่ใช้ออกใบรับรอง (ca.key, ไฟล์ .cnf, index.txt, serial และ passwords.mk) ไปอยู่ทุกเครื่องด้วย ต่ออายุใบรับรองที่เครื่องใดก็ได้ และถ้าเผลอรัน bash bootstrap ที่ radius2 ก็จะไม่สร้างใบใหม่
+
+**ต้องสำเนาด้วย tar ตามคำสั่งข้างบน ไม่ใช้ scp ทีละไฟล์** เพราะ tar คงเวลาของไฟล์ไว้ ไฟล์ Makefile ของ certs ตัดสินจากเวลาของไฟล์ ถ้าไฟล์ .cnf ใหม่กว่าใบรับรอง bash bootstrap จะสร้าง CA และใบรับรองเซิร์ฟเวอร์ใบใหม่ทันที ตรวจได้ด้วยคำสั่งนี้ ต้องขึ้นว่า is up to date และไม่มีคำสั่ง openssl
+
+```
+cd /etc/freeradius/3.0/certs
+make -n ca.pem server.pem
+--------
+make: 'ca.pem' is up to date.
+make: 'server.pem' is up to date.
+```
+
+ทุกเครื่องจึงมีกุญแจของ CA ด้วย ./script-fix-permissions ตั้งไฟล์ `*.key`, `*.p12` และ `passwords.mk` ใน certs เป็น 600 อ่านได้เฉพาะ root ตัวเดมอนอ่านเพียง server.pem และ ca.pem
 
 ต้องรัน ./script-fix-permissions หลังสำเนาทุกครั้ง เพราะไฟล์ที่ข้ามเครื่องมาจะมีเจ้าของและสิทธิ์ไม่ถูกต้อง อาการถ้าลืมคือ freeradius เริ่มบริการไม่ได้ และขึ้นข้อความ rlm_eap_tls: Failed initializing SSL context
 
@@ -2745,7 +2756,7 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 
 การเปลี่ยน CA มีผลกับอุปกรณ์ของผู้ใช้ที่ติดตั้ง CA เดิมไว้ ซึ่งจะใช้งานไม่ได้จนกว่าจะติดตั้ง CA ใหม่ จึงต้องวางแผนแจ้งผู้ใช้ล่วงหน้า ส่วนการต่ออายุใบรับรองเซิร์ฟเวอร์ภายใต้ CA เดิมไม่กระทบผู้ใช้
 
-ถ้า realm มีเซิร์ฟเวอร์หลายเครื่อง ต้องเปลี่ยนให้ตรงกันทุกเครื่อง ตามเหตุผลในหัวข้อ 3.15 สร้างไฟล์ Certificate
+ถ้า realm มีเซิร์ฟเวอร์หลายเครื่อง ต้องเปลี่ยนให้ตรงกันทุกเครื่อง ตามเหตุผลในหัวข้อ 3.15 สร้างไฟล์ Certificate ต่ออายุที่เครื่องใดก็ได้เพราะทุกเครื่องมีไดเร็กทอรี่ certs ครบ แล้วสำเนาทั้งไดเร็กทอรี่ certs ไปเครื่องอื่นด้วย tar แบบเดียวกับหัวข้อ 3.19.2 และรีสตาร์ตบริการทุกเครื่อง
 
 ### 12.2 การเปลี่ยน secret
 

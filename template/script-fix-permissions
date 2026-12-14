@@ -68,5 +68,18 @@ if [ -f "$D/site.conf" ]; then
 	chmod 600 "$D/site.conf"
 fi
 
+# Private keys and the key passwords under certs: 600, root only.
+#
+# The daemon reads only certs/server.pem and certs/ca.pem. The CA key
+# (ca.key), the other keys, the .p12 bundles and passwords.mk, which holds
+# every key password in plain text, are needed only by root when running
+# certs/bootstrap. When a realm copies the whole certs directory to every
+# server, these sit on all of them, so keep them away from the daemon user.
+if [ -d "$D/certs" ]; then
+	find "$D/certs" -maxdepth 1 -type f \
+		\( -name '*.key' -o -name '*.p12' -o -name 'passwords.mk' \) \
+		-exec chmod 600 {} +
+fi
+
 echo "permissions on $D are set"
 echo "next: freeradius -XC"

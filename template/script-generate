@@ -397,7 +397,10 @@ def patch_cert_cnf(path, v, key_password, common_name, dry_run):
         out.append(changed)
 
     new = "\n".join(out)
-    if not dry_run:
+    # Write only on a real change. certs/Makefile rebuilds from file times
+    # (ca.key ca.pem: ca.cnf), so touching an unchanged .cnf would make the
+    # next certs/bootstrap issue a new CA and server certificate.
+    if not dry_run and new != "\n".join(lines):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(new)
     return new
@@ -444,7 +447,10 @@ def patch_server_san(path, name, dry_run):
         warn("%s has no [ xpserver_ext ] section, subjectAltName not set" % path)
         return None
     new = "\n".join(out)
-    if not dry_run:
+    # Write only on a real change. certs/Makefile rebuilds from file times
+    # (ca.key ca.pem: ca.cnf), so touching an unchanged .cnf would make the
+    # next certs/bootstrap issue a new CA and server certificate.
+    if not dry_run and new != "\n".join(lines):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(new)
     return new
@@ -664,7 +670,7 @@ def main():
         print("     and **remove it before going into service**")
     print("  4. Create the certificates under certs as described in the manual.")
     print("     If this realm has more than one server, create them once and")
-    print("     copy certs/server.pem and certs/ca.pem to the other servers.")
+    print("     copy the whole certs directory to the other servers with tar.")
 
 
 if __name__ == "__main__":

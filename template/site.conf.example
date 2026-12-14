@@ -97,10 +97,14 @@ SERVER_CN=
 # **Important when this realm has more than one server**
 # Every server of the realm must present the same certificate and the same
 # key. Do not run certs/bootstrap on each machine: that produces different
-# certificates. Create them on the first server, then copy certs/server.pem
-# and certs/ca.pem to the others and use an identical site.conf.
-# Those two files are all that mods-available/eap-eduroam reads. Keep
-# certs/ca.key and certs/passwords.mk on the first server only.
+# certificates. Create them on the first server, then copy the whole certs
+# directory to the others with tar, which keeps the file times, and use an
+# identical site.conf:
+#   ssh root@<first-server> "tar cf - -C /etc/freeradius/3.0 certs" | \
+#       tar xf - -C /etc/freeradius/3.0
+# Do not copy file by file with scp: certs/Makefile works from file times,
+# and a .cnf newer than the certificate makes certs/bootstrap issue new ones.
+# script-fix-permissions keeps the CA key and passwords.mk root-only (600).
 
 #----------------------------------------------------------------------
 # 6. Status server secret

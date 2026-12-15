@@ -20,14 +20,14 @@
 server eduroam {
 
 #
-# [SITE] เลือกตระกูลที่อยู่ IPv4 หรือ IPv6 อย่างใดอย่างหนึ่ง
+# [SITE] Choose one address family, either IPv4 or IPv6
 #
-#  ห้ามใส่ ipv4addr และ ipv6addr ในบล็อก listen เดียวกัน
-#  เพราะ freeradius จะใช้เพียงค่าแรกที่พบ แล้วเงียบ ๆ ไม่ฟังอีกตระกูลหนึ่ง
-#  ซึ่งทำให้เข้าใจผิดว่าเปิดฟังทั้งสองตระกูลแล้ว (ฉบับก่อนหน้านี้ผิดข้อนี้)
+#  Never put ipv4addr and ipv6addr in the same listen block,
+#  because freeradius uses only the first value and silently ignores the other
+#  family, which looks as if both are served (an earlier edition got this wrong).
 #
-#  ถ้าจำเป็นต้องฟังทั้งสองตระกูลจริง ให้เปิดบล็อกทั้งสองชุด ไม่ใช่รวมในบล็อกเดียว
-#  และต้องตั้ง proxy-eduroam.conf กับ clients-eduroam.conf ให้ตรงตระกูลกันด้วย
+#  To serve both families, enable both sets of blocks instead of merging them,
+#  and set proxy-eduroam.conf and clients-eduroam.conf to the same family.
 #
 #--BEGIN IPV4--
 listen {
@@ -48,7 +48,7 @@ listen {
 }
 #--END IPV4--
 
-# [SITE] IPv6 -- ตัวสร้างจะเปิดบล็อกนี้ให้เมื่อ ADDRESS_FAMILY=ipv6
+# [SITE] IPv6 -- the generator enables this block when ADDRESS_FAMILY=ipv6
 #--BEGIN IPV6--
 #listen {
 #	type = auth
@@ -66,7 +66,7 @@ listen {
 listen {
 	type = acct
 
-	ipv4addr = *				# [SITE] IPv4 ให้ตรงกับบล็อก auth
+	ipv4addr = *				# [SITE] IPv4, must match the auth block
 
 	port = 0
 
@@ -82,7 +82,7 @@ listen {
 }
 #--END IPV4--
 
-# [SITE] IPv6 -- ตัวสร้างจะเปิดบล็อกนี้ให้เมื่อ ADDRESS_FAMILY=ipv6
+# [SITE] IPv6 -- the generator enables this block when ADDRESS_FAMILY=ipv6
 #--BEGIN IPV6--
 #listen {
 #	type = acct
@@ -128,7 +128,7 @@ authorize {
 
 	#
 	# Change realm to be LOCAL for local user
-	if (&Realm && &Realm == "abc.uxx.ac.th") {	# [SITE] realm ของหน่วยงาน
+	if (&Realm && &Realm == "abc.uxx.ac.th") {	# [SITE] realm of this unit
 		#
 		# If user database is on local (file, LDAP, MySQL),
 		# uncomment this block.
@@ -146,17 +146,27 @@ authorize {
 	}
 	else {
 		#
-		# [KEEP] ด่านกันลูป
+		# [KEEP] Loop guard
 		#
-		#  ถึงตรงนี้แปลว่า realm ไม่ใช่ของหน่วยงานนี้ คำขอจึงจะถูกส่งต่อไปที่ realm หลัก
-		#  ถ้าคำขอนั้นเข้ามาจากเซิร์ฟเวอร์ของ realm หลักอยู่แล้ว การส่งกลับไปจะวนไปมา
+		#  Reaching here means the realm is not this unit's, so the request is forwarded
+		#  to the main realm. If it already came from the main realm server, it would loop.
 		#
-		if (&Packet-Src-IP-Address == xxx.xxx.xxx.xxx) {	# [SITE] ที่อยู่ของเซิร์ฟเวอร์ realm หลัก
+#--BEGIN IPV4--
+		if (&Packet-Src-IP-Address == xxx.xxx.xxx.xxx) {	# [SITE] address of the main realm server
 			update reply {
 				Reply-Message := "This server does not serve the realm of %{User-Name}"
 			}
 			reject
 		}
+#--END IPV4--
+#--BEGIN IPV6--
+#		if (&Packet-Src-IPv6-Address == xxx.xxx.xxx.xxx) {	# [SITE] address of the main realm server
+#			update reply {
+#				Reply-Message := "This server does not serve the realm of %{User-Name}"
+#			}
+#			reject
+#		}
+#--END IPV6--
 
 		update request {
 			Realm := "eduroam"
@@ -204,13 +214,13 @@ authenticate {
 	}
 
 	#
-	# [KEEP] ต้องเป็น eap-eduroam ไม่ใช่ eap
+	# [KEEP] must be eap-eduroam, not eap
 	#
-	#  โมดูลชื่อ eap เป็นของแพ็กเกจ Debian ซึ่งใช้ใบรับรองและรหัสผ่านกุญแจ
-	#  ชุดปริยายของแพ็กเกจ ไม่ใช่ใบรับรองของสถาบัน
-	#  ตามปกติบล็อกนี้ไม่ถูกเรียก เพราะ eap-eduroam ตั้ง Auth-Type
-	#  เป็นชื่อ instance ของตัวเอง แต่ถ้าวันหนึ่งมีอะไรตั้ง Auth-Type := EAP
-	#  ระบบจะยืนยันตัวตนด้วยใบรับรองผิดใบโดยไม่มีใครรู้
+	#  The module named eap belongs to the Debian package and uses the package's
+	#  default certificate and key password, not this institution's certificate.
+	#  This block is normally never reached, because eap-eduroam sets Auth-Type to
+	#  its own instance name. But if anything ever sets Auth-Type := EAP, the server
+	#  would authenticate with the wrong certificate and nobody would notice.
 	Auth-Type EAP {
 		eap-eduroam
 	}
@@ -310,7 +320,7 @@ pre-proxy {
 	# Update Operator-Name to IdP
 	if (!Operator-Name) {
 		update proxy-request {
-			Operator-Name := "1abc.uxx.ac.th"	# [SITE] เลข 1 ตามด้วย realm ของหน่วยงาน
+			Operator-Name := "1abc.uxx.ac.th"	# [SITE] digit 1 followed by the realm of this unit
 		}
 	}
 

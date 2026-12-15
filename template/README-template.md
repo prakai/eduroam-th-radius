@@ -66,7 +66,7 @@ freeradius -XC
 
 **สิ่งที่ตัวสร้างไม่ทำให้ เพราะเป็นการเปลี่ยนโครงสร้าง ไม่ใช่การกรอกค่า**
 การทำ symlink ใน `sites-enabled` และ `mods-enabled` (ยกเว้น `sql-eduroam` ซึ่งตัวสร้างเปิดให้เมื่อ `ACCESS_LOG=mysql`) · การเรียกโมดูล `ldap-eduroam`
-หรือ `sql-eduroam` ใน `eduroam-inner-tunnel` · การเปิดบล็อก NPS และสลับ `Proxy-To-Realm` ·
+ใน `eduroam-inner-tunnel` (ส่วน `sql-eduroam` ตัวสร้างเปิดให้เมื่อ `BACKEND=sql`) · การเปิดบล็อก NPS และสลับ `Proxy-To-Realm` ·
 การสร้างใบรับรองในไดเร็กทอรี่ `certs` ทั้งสี่อย่างนี้ทำตามคู่มือ
 
 ### วิธีที่ 2 -- กรอกด้วยมือตามคู่มือ
@@ -225,7 +225,7 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 | Microsoft NPS | `proxy-eduroam.conf` | บล็อก `home_server` `home_server_pool` และ `realm` ของ NPS และสลับ `Proxy-To-Realm` ใน `sites-available/eduroam` |
 
 การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล (`ACCESS_LOG=mysql`) ใช้ค่าชุด MySQL ชุดเดียวกันนี้
-ไม่ว่าบัญชีผู้ใช้จะมาจากแหล่งใด ดูคู่มือหัวข้อ 11.6
+ไม่ว่าบัญชีผู้ใช้จะมาจากแหล่งใด ดูคู่มือหัวข้อ 11.2
 
 ### 5.5 อุปกรณ์และเซิร์ฟเวอร์อื่น
 
@@ -272,6 +272,9 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 15. **เพิ่มการเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล** `ACCESS_LOG` ใน `site.conf` ค่าปริยายคือไม่เปิด
     ทำงานแยกจาก `BACKEND` และฐานข้อมูลที่ล่มไม่ทำให้ผู้ใช้ยืนยันตัวตนไม่ผ่าน
 16. **บันทึก `reply_log` ของ Access-Reject** เดิมไฟล์ reply-detail มีแต่รายการที่ผ่าน
+17. **`BACKEND=sql` ปรับไฟล์ให้ครบ** ตัวสร้างเปิดบล็อก `sql-eduroam` ใน `eduroam-inner-tunnel`
+    และตั้ง `sql_user_name` ตาม `SQL_USER_WITH_REALM` เหลือเพียงติดตั้ง `freeradius-mysql` และทำ symlink
+    เปลี่ยนกลับเป็น `files` ต้องปิดบล็อกเอง
 
 ---
 

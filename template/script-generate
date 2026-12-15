@@ -42,6 +42,7 @@ Options
 """
 
 import hashlib
+import ipaddress
 import os
 import re
 import shutil
@@ -60,13 +61,17 @@ NRO_ADDRESSES = {"ipv4": ("202.28.112.6", "202.28.197.6"),
 
 SQL_KEYS = ("SQL_SERVER", "SQL_LOGIN", "SQL_PASSWORD", "SQL_DB")
 
+# sql_user_name in queries-eduroam.conf for each SQL_USER_WITH_REALM
+SQL_USER_NAME = {"no": "%{%{Stripped-User-Name}:-%{%{User-Name}:-DEFAULT}}",
+                 "yes": "%{User-Name}"}
+
 # eduroam-access.conf when ACCESS_LOG=none. The template ships this same text.
 ACCESS_NONE = """\
 #
 #  Access logging to the database is disabled.
 #
 #  To enable it:
-#    1. create the eduroam_access table (see manual 11.6)
+#    1. create the eduroam_access table (see manual 11.2)
 #    2. set ACCESS_LOG=mysql in site.conf
 #    3. fill in SQL_SERVER, SQL_LOGIN, SQL_PASSWORD and SQL_DB in site.conf
 #       (these are needed even when BACKEND is not sql)
@@ -140,7 +145,7 @@ if (&Tmp-String-3) {
 # post-auth block of queries-eduroam.conf when ACCESS_LOG=mysql
 ACCESS_QUERY = """\
 post-auth {
-	#  Written by script-generate for ACCESS_LOG=mysql (manual 11.6).
+	#  Written by script-generate for ACCESS_LOG=mysql (manual 11.2).
 	#  Never add a password column here. With PAP it would hold the real
 	#  password of the user.
 	query = "\\
@@ -202,7 +207,8 @@ def backup(path):
     bpath = os.path.join("/root", "freeradius-template-backup",
                          time.strftime("%Y%m%d-%H%M%S"), path)
     os.makedirs(os.path.dirname(bpath), exist_ok=True)
-    shutil.copy2(path, bpath)
+    if not os.path.exists(bpath):       # a second edit in the same second
+        shutil.copy2(path, bpath)
 
 
 def fail(msg):
@@ -289,6 +295,14 @@ def validate(v):
         for key in ("PARENT_REALM", "PARENT_IP", "PARENT_SECRET"):
             if not v.get(key):
                 fail("ROLE=sub requires %s" % key)
+        if v.get("PARENT_IP"):
+            try:
+                same = "ipv%d" % ipaddress.ip_address(v["PARENT_IP"]).version \
+                    == v.get("ADDRESS_FAMILY")
+            except ValueError:
+                same = False
+            if not same:
+                fail("PARENT_IP must be an address of the family in ADDRESS_FAMILY")
 
     backend = v.get("BACKEND", "")
     if backend not in ("files", "ldap", "sql", "nps"):
@@ -304,6 +318,8 @@ def validate(v):
         for key in SQL_KEYS:
             if not v.get(key):
                 fail("BACKEND=sql requires %s" % key)
+        if v.get("SQL_USER_WITH_REALM", "no") not in SQL_USER_NAME:
+            fail("SQL_USER_WITH_REALM must be yes or no")
     if backend == "nps":
         for key in ("NPS_IP", "NPS_SECRET"):
             if not v.get(key):
@@ -479,6 +495,17 @@ def access_conf(v):
             .replace("@REALM_RE@", esc_dots(v["REALM"])))
 
 
+def patch_file(path, new, text, what, dry_run):
+    """Write new over path when it differs from text. Returns the state."""
+    if new == text:
+        return "unchanged"
+    if not dry_run:
+        backup(path)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(new)
+    return what
+
+
 def patch_access_query(path, dry_run):
     """Replace the post-auth block of queries-eduroam.conf.
 
@@ -496,13 +523,52 @@ def patch_access_query(path, dry_run):
         fail("%s should have exactly one post-auth block, found %d"
              % (path, hits))
         return None
-    if new == text:
+    return patch_file(path, new, text, "post-auth block written", dry_run)
+
+
+def enable_sql_lookup(path, dry_run):
+    """Uncomment the sql-eduroam block of eduroam-inner-tunnel.
+
+    Only that block. A site may have edited the rest by hand, so when the
+    block is not in the shape the template ships, stop instead of guessing.
+    """
+    if not os.path.exists(path):
+        fail("%s not found, so BACKEND=sql cannot work" % path)
+        return None
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    if re.search(r"^[ \t]*sql-eduroam\b", text, re.M):
         return "unchanged"
-    if not dry_run:
-        backup(path)
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(new)
-    return "post-auth block written"
+    new, hits = re.subn(
+        r"^[ \t]*#sql-eduroam \{\n(?:[ \t]*#[ \t].*\n)*[ \t]*#\}$",
+        lambda m: re.sub(r"^([ \t]*)#", r"\1", m.group(0), flags=re.M),
+        text, flags=re.M)
+    if hits != 1:
+        fail("%s should have exactly one commented-out sql-eduroam block, found "
+             "%d. Add the call by hand, see manual chapter 8" % (path, hits))
+        return None
+    return patch_file(path, new, text, "sql-eduroam enabled", dry_run)
+
+
+def set_sql_user_name(path, with_realm, dry_run):
+    """Set sql_user_name in queries-eduroam.conf for SQL_USER_WITH_REALM.
+
+    A value other than the two known ones was written by the site and stays.
+    """
+    if not os.path.exists(path):
+        fail("%s not found, so BACKEND=sql cannot work" % path)
+        return None
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    pattern = re.compile(r'^sql_user_name = "(.*)"[ \t]*$', re.M)
+    found = pattern.findall(text)
+    if len(found) != 1 or found[0] not in SQL_USER_NAME.values():
+        warn("sql_user_name in %s was changed by hand, so SQL_USER_WITH_REALM "
+             "has no effect" % path)
+        return "unchanged"
+    line = 'sql_user_name = "%s"' % SQL_USER_NAME[with_realm]
+    return patch_file(path, pattern.sub(lambda m: line, text), text,
+                      "sql_user_name set", dry_run)
 
 
 def enable_sql_module(dry_run):
@@ -772,7 +838,35 @@ def main():
             with open(dst, "w", encoding="utf-8") as fh:
                 fh.write(new_text)
 
+    queries = os.path.join("mods-config", "sql", "main", "mysql",
+                           "queries-eduroam.conf")
+    link = os.path.join("mods-enabled", "sql-eduroam")
+
+    # Accounts in the database. Before the stop below, because these files are
+    # not affected by a hand edit elsewhere.
+    tunnel = os.path.join("sites-available", "eduroam-inner-tunnel")
+    if v["BACKEND"] == "sql":
+        planned.append((tunnel, enable_sql_lookup(tunnel, dry_run)))
+        if "SQL_USER_WITH_REALM" in v:
+            planned.append((queries, set_sql_user_name(
+                queries, v["SQL_USER_WITH_REALM"], dry_run)))
+        if errors:
+            for e in errors:
+                print("  ERROR    %s" % e)
+            sys.exit(1)
+    elif os.path.exists(tunnel):
+        with open(tunnel, encoding="utf-8") as fh:
+            if re.search(r"^[ \t]*sql-eduroam\b", fh.read(), re.M):
+                notes.append("%s still looks up accounts with sql-eduroam "
+                             "although BACKEND is %s. Comment that block out "
+                             "if it is no longer wanted." % (tunnel, v["BACKEND"]))
+
     if hand_edited:
+        for dst, state in planned:
+            print("  %-48s %s" % (dst, state))
+        for w in warnings:
+            print("  WARNING  %s" % w)
+        print("")
         print("The files below were edited by hand and no longer match what")
         print("the generator wrote. They were left alone so that your changes")
         print("are not lost.\n")
@@ -783,10 +877,7 @@ def main():
         sys.exit(1)
 
     # Access log to the database
-    link = os.path.join("mods-enabled", "sql-eduroam")
     if access_log:
-        queries = os.path.join("mods-config", "sql", "main", "mysql",
-                               "queries-eduroam.conf")
         state = patch_access_query(queries, dry_run)
         if errors:
             for e in errors:
@@ -844,15 +935,16 @@ def main():
     print("  1. ./script-fix-permissions")
     print("  2. freeradius -XC   must report Configuration appears to be OK")
     backend = v.get("BACKEND")
+    if backend == "sql":
+        print("     Do step 3 first, or it reports that sql-eduroam is not found")
     if backend == "ldap":
         print("  3. Enable the module:")
         print("       cd mods-enabled && ln -s ../mods-available/ldap-eduroam")
         print("     Put the LDAP CA certificate at certs/ldap-ca.pem")
         print("     Call ldap-eduroam in sites-available/eduroam-inner-tunnel")
     elif backend == "sql":
-        print("  3. Enable the module:")
+        print("  3. Install the freeradius-mysql package and enable the module:")
         print("       cd mods-enabled && ln -s ../mods-available/sql-eduroam")
-        print("     Call sql-eduroam in sites-available/eduroam-inner-tunnel")
     elif backend == "nps":
         print("  3. Uncomment the nps home_server, home_server_pool and realm")
         print("     blocks in proxy-eduroam.conf, then switch Proxy-To-Realm")
@@ -867,7 +959,7 @@ def main():
     print("     copy the whole certs directory to the other servers with tar.")
     if access_log:
         print("  5. ACCESS_LOG=mysql needs the freeradius-mysql package and the")
-        print("     eduroam_access table. See manual 11.6. Set the same value on")
+        print("     eduroam_access table. See manual 11.2. Set the same value on")
         print("     every server of this realm.")
 
 

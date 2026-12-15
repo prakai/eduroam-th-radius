@@ -47,17 +47,17 @@ eap eap-eduroam {
 	#
 	# Common TLS configuration for TLS-based EAP types
 	#
-	# [KEEP] ข้อควรระวังเมื่อ realm หนึ่งมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง
+	# [KEEP] Note for a realm that has more than one RADIUS server
 	#
-	#  ทุกเครื่องของ realm เดียวกันต้องใช้ **ใบรับรองใบเดียวกัน** และกุญแจเดียวกัน
-	#  ห้ามรัน certs/bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน
-	#  ให้สร้างครั้งเดียวบนเครื่องแรก แล้วสำเนาไดเร็กทอรี่ certs ไปเครื่องที่เหลือ
-	#  พร้อมตั้ง private_key_password ให้เหมือนกัน
+	#  Every server of the same realm must use **the same certificate** and the same key.
+	#  Never run certs/bootstrap separately on each server: that yields different
+	#  certificates. Create them once on the first server, then copy the whole certs
+	#  directory to the rest and set the same private_key_password everywhere.
 	#
-	#  เหตุผล อุปกรณ์ของผู้ใช้จำใบรับรองและชื่อเซิร์ฟเวอร์ที่เคยยอมรับไว้
-	#  ถ้าสองเครื่องยื่นใบที่ต่างกัน ผู้ใช้จะถูกถามยืนยันใหม่หรือเชื่อมต่อไม่ได้
-	#  เมื่อคำขอสลับไปอีกเครื่อง และอาการจะโผล่เฉพาะผู้ใช้บางคนเป็นบางครั้ง
-	#  ซึ่งหาสาเหตุยากมาก
+	#  Why: a user device remembers the certificate and the server name it accepted
+	#  before. If two servers present different certificates, the user is asked to
+	#  confirm again, or cannot connect, when a request lands on the other server.
+	#  It appears for some users only and only sometimes, so it is very hard to find.
 	#
 	tls-config tls-common {
 
@@ -65,7 +65,7 @@ eap eap-eduroam {
 		cadir = ${confdir}/certs
 		ca_path = ${cadir}
 
-		# [SITE] ต้องตรงกับ output_password ใน certs/server.cnf
+		# [SITE] must match output_password in certs/server.cnf
 		private_key_password = CHANGE-ME-KEY-PASSWORD
 		private_key_file = ${certdir}/server.pem
 

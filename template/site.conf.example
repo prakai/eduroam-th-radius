@@ -139,11 +139,18 @@ LDAP_BASEDN=
 LDAP_USER_ATTR=uid
 
 # BACKEND=sql, or ACCESS_LOG=mysql below
-# Use localhost when the database runs on this machine
+# When the database runs on this machine use localhost or 127.0.0.1, whichever
+# the database user was created for: 'radius'@'localhost' and
+# 'radius'@'127.0.0.1' are two different users in MySQL.
 SQL_SERVER=localhost
 SQL_LOGIN=
 SQL_PASSWORD=
 SQL_DB=radius
+# BACKEND=sql only. How the username column of radcheck is written:
+#   no  = user              (the default, as in the manual)
+#   yes = user@uxx.ac.th
+# When this is wrong every account is refused and freeradius -XC still passes.
+SQL_USER_WITH_REALM=no
 
 # BACKEND=nps only
 NPS_IP=
@@ -157,7 +164,7 @@ NPS_SECRET=
 # mysql = one row per authentication in the table eduroam_access
 #
 # Independent of BACKEND: it works with accounts in files, LDAP, SQL or NPS.
-# Create the table and install freeradius-mysql first, see manual 11.6, and
+# Create the table and install freeradius-mysql first, see manual 11.2, and
 # fill in the four SQL_ values above. Use the same setting on every server of
 # the realm, or the statistics will be incomplete.
 ACCESS_LOG=none

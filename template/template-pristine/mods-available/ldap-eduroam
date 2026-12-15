@@ -8,14 +8,14 @@
 ldap ldap-eduroam {
 
 	#  Use the host name in the LDAP server certificate (needed by start_tls).
-	server = "your-ldap-server-host-name"	# [SITE] ต้องเป็นชื่อโฮสต์ที่ตรงกับใบรับรองของ LDAP
+	server = "your-ldap-server-host-name"	# [SITE] must be the host name that matches the LDAP certificate
 
 #	port = 389
 
 	#  Dedicated read-only account. Do not use anonymous bind: the
 	#  NT-Password attribute must be readable by this account only.
 	identity = 'cn=freeradius,ou=Services,dc=uxx,dc=ac,dc=th'	# [SITE]
-	# [SITE] รหัสผ่านของบัญชี bind
+	# [SITE] password of the bind account
 	password = CHANGE-ME-LDAP-PASSWORD
 
 	basedn = "ou=People,dc=uxx,dc=ac,dc=th"	# [SITE]
@@ -50,7 +50,7 @@ ldap ldap-eduroam {
 
 		base_dn = "${..basedn}"
 
-		# [SITE] เปลี่ยน uid เป็นแอตทริบิวต์ที่สถาบันใช้เก็บชื่อผู้ใช้
+		# [SITE] change uid to the attribute your site keeps the user name in
 		filter = "(uid=%{%{Stripped-User-Name}:-%{User-Name}})"
 
 		sasl {

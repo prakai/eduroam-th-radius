@@ -11,7 +11,7 @@
 #       http://www.freeradius.org/rfc/attributes.html
 #
 
-# [SITE] ผู้ใช้ทดสอบ -- **ต้องลบออกก่อนเปิดใช้งานจริง**
-#        ตัวตรวจก่อนใช้งานจริงจะรายงานว่าไม่ผ่านถ้าบรรทัดนี้ยังอยู่
+# [SITE] Test user -- **must be removed before going into production**
+#        script-check reports a failure while this line is still here
 eduroam        Cleartext-Password := "TESTING-PASSWORD"
 

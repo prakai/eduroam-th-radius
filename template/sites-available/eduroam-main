@@ -20,14 +20,14 @@
 server eduroam {
 
 #
-# [SITE] เลือกตระกูลที่อยู่ IPv4 หรือ IPv6 อย่างใดอย่างหนึ่ง
+# [SITE] Choose one address family, either IPv4 or IPv6
 #
-#  ห้ามใส่ ipv4addr และ ipv6addr ในบล็อก listen เดียวกัน
-#  เพราะ freeradius จะใช้เพียงค่าแรกที่พบ แล้วเงียบ ๆ ไม่ฟังอีกตระกูลหนึ่ง
-#  ซึ่งทำให้เข้าใจผิดว่าเปิดฟังทั้งสองตระกูลแล้ว (ฉบับก่อนหน้านี้ผิดข้อนี้)
+#  Never put ipv4addr and ipv6addr in the same listen block,
+#  because freeradius uses only the first value and silently ignores the other
+#  family, which looks as if both are served (an earlier edition got this wrong).
 #
-#  ถ้าจำเป็นต้องฟังทั้งสองตระกูลจริง ให้เปิดบล็อกทั้งสองชุด ไม่ใช่รวมในบล็อกเดียว
-#  และต้องตั้ง proxy-eduroam.conf กับ clients-eduroam.conf ให้ตรงตระกูลกันด้วย
+#  To serve both families, enable both sets of blocks instead of merging them,
+#  and set proxy-eduroam.conf and clients-eduroam.conf to the same family.
 #
 #--BEGIN IPV4--
 listen {
@@ -48,7 +48,7 @@ listen {
 }
 #--END IPV4--
 
-# [SITE] IPv6 -- ตัวสร้างจะเปิดบล็อกนี้ให้เมื่อ ADDRESS_FAMILY=ipv6
+# [SITE] IPv6 -- the generator enables this block when ADDRESS_FAMILY=ipv6
 #--BEGIN IPV6--
 #listen {
 #	type = auth
@@ -66,7 +66,7 @@ listen {
 listen {
 	type = acct
 
-	ipv4addr = *				# [SITE] IPv4 ให้ตรงกับบล็อก auth
+	ipv4addr = *				# [SITE] IPv4, must match the auth block
 
 	port = 0
 
@@ -82,7 +82,7 @@ listen {
 }
 #--END IPV4--
 
-# [SITE] IPv6 -- ตัวสร้างจะเปิดบล็อกนี้ให้เมื่อ ADDRESS_FAMILY=ipv6
+# [SITE] IPv6 -- the generator enables this block when ADDRESS_FAMILY=ipv6
 #--BEGIN IPV6--
 #listen {
 #	type = acct
@@ -128,7 +128,7 @@ authorize {
 
 	#
 	# Change realm to be LOCAL for local user or others to NRO
-	if (&Realm && &Realm == "uxx.ac.th") {		# [SITE] realm ของสถาบัน
+	if (&Realm && &Realm == "uxx.ac.th") {		# [SITE] realm of this institution
 		#
 		# If user database is on local (file, LDAP, MySQL),
 		# uncomment this block
@@ -148,34 +148,37 @@ authorize {
 	# Sub-realm of uxx.ac.th: keep the realm chosen by "suffix".
 	# A sub-realm listed in proxy-eduroam.conf goes to its server,
 	# any other one matches "realm ~.uxx.ac.th" and is rejected.
-	elsif (&Realm && &Realm =~ /\.uxx\.ac\.th$/) {	# [SITE] ต้องใส่ \ หน้าจุดทุกตัว
+	elsif (&Realm && &Realm =~ /\.uxx\.ac\.th$/) {	# [SITE] every dot must be escaped with a backslash
 		ok
 	}
 	else {
 		#
-		# [KEEP] ด่านกันลูป
+		# [KEEP] Loop guard
 		#
-		#  ถึงตรงนี้แปลว่า realm ไม่ใช่ของสถาบันนี้ คำขอจึงจะถูกส่งออกไปที่ NRO
-		#  ถ้าคำขอนั้น "เข้ามาจาก NRO" อยู่แล้ว การส่งกลับออกไปจะวนไปมาระหว่างสองฝ่าย
-		#  ตามปกติ NRO ไม่ส่งคำขอของ realm ภายนอกมาให้สถาบัน แต่กันไว้เพราะราคาถูก
-		#  และลูปเป็นอาการที่หาสาเหตุยากที่สุดอย่างหนึ่ง
+		#  Reaching here means the realm is not ours, so the request goes out to the NRO.
+		#  If that request already came in from the NRO, sending it back out would loop
+		#  between the two. The NRO does not normally send outside realms here, but this
+		#  guard is cheap and a loop is one of the hardest faults to track down.
 		#
-		#  เทียบด้วยที่อยู่ต้นทางเพราะเป็นค่าที่แน่นอนที่สุด ไม่ต้องพึ่งโมดูลเพิ่ม
-		#  ถ้าใช้ IPv6 ให้ใช้บรรทัดที่คอมเมนต์ไว้ข้างล่างแทน
+		#  The test uses the source address because it is the most reliable value and
+		#  needs no extra module. The generator enables the block for ADDRESS_FAMILY.
 		#
+#--BEGIN IPV4--
 		if (&Packet-Src-IP-Address == 202.28.112.6 || &Packet-Src-IP-Address == 202.28.197.6) {
 			update reply {
 				Reply-Message := "This server does not serve the realm of %{User-Name}"
 			}
 			reject
 		}
-		# [SITE] IPv6
-		#if (&Packet-Src-IPv6-Address == 2001:3c8:e100:1024::6 || &Packet-Src-IPv6-Address == 2001:3c8:e100:197::6) {
-		#	update reply {
-		#		Reply-Message := "This server does not serve the realm of %{User-Name}"
-		#	}
-		#	reject
-		#}
+#--END IPV4--
+#--BEGIN IPV6--
+#		if (&Packet-Src-IPv6-Address == 2001:3c8:e100:1024::6 || &Packet-Src-IPv6-Address == 2001:3c8:e100:197::6) {
+#			update reply {
+#				Reply-Message := "This server does not serve the realm of %{User-Name}"
+#			}
+#			reject
+#		}
+#--END IPV6--
 
 		update request {
 			Realm := "eduroam"
@@ -223,13 +226,13 @@ authenticate {
 	}
 
 	#
-	# [KEEP] ต้องเป็น eap-eduroam ไม่ใช่ eap
+	# [KEEP] must be eap-eduroam, not eap
 	#
-	#  โมดูลชื่อ eap เป็นของแพ็กเกจ Debian ซึ่งใช้ใบรับรองและรหัสผ่านกุญแจ
-	#  ชุดปริยายของแพ็กเกจ ไม่ใช่ใบรับรองของสถาบัน
-	#  ตามปกติบล็อกนี้ไม่ถูกเรียก เพราะ eap-eduroam ตั้ง Auth-Type
-	#  เป็นชื่อ instance ของตัวเอง แต่ถ้าวันหนึ่งมีอะไรตั้ง Auth-Type := EAP
-	#  ระบบจะยืนยันตัวตนด้วยใบรับรองผิดใบโดยไม่มีใครรู้
+	#  The module named eap belongs to the Debian package and uses the package's
+	#  default certificate and key password, not this institution's certificate.
+	#  This block is normally never reached, because eap-eduroam sets Auth-Type to
+	#  its own instance name. But if anything ever sets Auth-Type := EAP, the server
+	#  would authenticate with the wrong certificate and nobody would notice.
 	Auth-Type EAP {
 		eap-eduroam
 	}
@@ -329,21 +332,22 @@ pre-proxy {
 	# Update Operator-Name to IdP
 	if (!Operator-Name) {
 		update proxy-request {
-			Operator-Name := "1uxx.ac.th"	# [SITE] เลข 1 ตามด้วย realm ของสถาบัน
+			Operator-Name := "1uxx.ac.th"	# [SITE] digit 1 followed by the realm of this institution
 		}
 	}
 
 	#
-	# [KEEP] คีย์สำหรับกระจายภาระไปยัง nro1 และ nro2
+	# [KEEP] Key used to spread the load across nro1 and nro2
 	#
-	#  pool ชื่อ eduroam-th ใน proxy-eduroam.conf เป็นชนิด keyed-balance
-	#  ซึ่งเลือกเครื่องปลายทางจากการ hash ค่านี้ ค่าเดียวกันไปเครื่องเดียวกันเสมอ
-	#  จึงทำให้ทุกแพ็กเกตของการสนทนา EAP ชุดเดียวกันไปที่เครื่องเดิม
-	#  ซึ่งเป็นเงื่อนไขที่ EAP บังคับ
+	#  The pool named eduroam-th in proxy-eduroam.conf is of type keyed-balance,
+	#  which picks the home server by hashing this value. The same value always
+	#  goes to the same server, so every packet of one EAP conversation reaches the
+	#  same server, which is what EAP requires.
 	#
-	#  ใช้ Calling-Station-Id ซึ่งเป็น MAC ของอุปกรณ์ผู้ใช้ และคงที่ตลอดการสนทนา
-	#  ถ้าอุปกรณ์เครือข่ายไม่ส่งค่านี้มา ให้ใช้ User-Name แทน ซึ่งคงที่เช่นกัน
-	#  ถ้าไม่ตั้งค่านี้เลย keyed-balance จะทำงานเหมือน load-balance แล้ว EAP จะล้มแบบสุ่ม
+	#  Calling-Station-Id is the user device MAC and stays the same for the whole
+	#  conversation. If the network device does not send it, User-Name is used,
+	#  which is stable too. Without this key keyed-balance behaves like load-balance
+	#  and EAP fails at random.
 	#
 	update control {
 		Load-Balance-Key := "%{%{Calling-Station-Id}:-%{User-Name}}"

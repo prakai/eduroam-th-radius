@@ -391,6 +391,30 @@ def check_family(cd, info):
             "requests will not reach the NRO, or its replies will not reach this machine")
 
 
+# ------------------------------------------------ accounts in the database
+
+def check_backend_sql(cd, site):
+    """freeradius -XC also passes when the module is never asked for accounts."""
+    if site.get("BACKEND") != "sql":
+        add("conf.backend_sql", SKIP, "BACKEND is not sql")
+        return
+    tunnel = no_comment(read(os.path.join(cd, "sites-available",
+                                          "eduroam-inner-tunnel")) or "")
+    missing = []
+    if not os.path.exists(os.path.join(cd, "mods-enabled", "sql-eduroam")):
+        missing.append("  - the module is not enabled: cd mods-enabled && "
+                       "ln -s ../mods-available/sql-eduroam")
+    if not re.search(r"^\s*sql-eduroam\b", tunnel, re.M):
+        missing.append("  - sites-available/eduroam-inner-tunnel does not call "
+                       "sql-eduroam: run ./script-generate")
+    if missing:
+        add("conf.backend_sql", FAIL,
+            "BACKEND=sql but accounts are not read from the database",
+            "\n".join(missing))
+    else:
+        add("conf.backend_sql", PASS, "accounts are read from the database")
+
+
 # ------------------------------------------------------------- access log
 
 ACCESS_COLUMNS = ("id", "access_time", "direction", "result", "outer_user",
@@ -498,7 +522,7 @@ def check_access_log(cd, site, realm, info):
     if not cols:
         add("sql.access_table", FAIL,
             "table eduroam_access does not exist, or this account may not use it",
-            "create it and grant SELECT and INSERT on it, see manual 11.6")
+            "create it and grant SELECT and INSERT on it, see manual 11.2")
     elif missing:
         add("sql.access_table", FAIL, "table eduroam_access has columns missing",
             ", ".join(missing))
@@ -850,6 +874,7 @@ def main():
     check_nro_pool(cd)
     check_nro_secret(cd, info)
     check_family(cd, info)
+    check_backend_sql(cd, site)
     check_access_log(cd, site, realm, info)
     check_certs(cd, info)
     check_security(cd, info)

@@ -2,8 +2,12 @@
 
 | ไฟล์ | คำอธิบาย |
 |---|---|
-| `manual.md` | คู่มือฉบับต้นฉบับ แก้ที่ไฟล์นี้เท่านั้น |
-| `eduroam-setup-workshop-debian-main-<รุ่น>.docx` | ไฟล์ส่งออกสำหรับพิมพ์และใช้ในห้องอบรม สร้างจาก `manual.md` |
+| `manual.md` | คู่มือเล่มหลัก สำหรับเครื่องของ realm หลัก (Main Realm) |
+| `sub-realm.md` | คู่มือสำหรับเครื่องให้บริการย่อย (Sub-Realm) ใช้คู่กับเล่มหลัก |
+| `wireless-controller.md` | คู่มือการตั้งค่า Wireless Controller |
+| `eduroam-setup-workshop-debian-main-<รุ่น>.docx` | ไฟล์ส่งออกของ `manual.md` สำหรับพิมพ์และใช้ในห้องอบรม |
+| `eduroam-setup-workshop-debian-sub-<รุ่น>.docx` | ไฟล์ส่งออกของ `sub-realm.md` |
+| `eduroam-setup-workshop-wireless-controller-<รุ่น>.docx` | ไฟล์ส่งออกของ `wireless-controller.md` |
 | `images/` | รูปประกอบของคู่มือ |
 
 เลขรุ่นในชื่อไฟล์คือวันที่ออกเอกสาร และตรงกับ `TEMPLATE_VERSION` ในไฟล์ `template/VERSION`
@@ -11,11 +15,13 @@
 
 ## การแก้คู่มือ
 
-แก้ที่ `manual.md` แล้วสร้าง `.docx` ใหม่ด้วย `build-docx.py`
+แก้ที่ไฟล์ `.md` เท่านั้น แล้วสร้าง `.docx` ใหม่ด้วย `build-docx.py`
 
 ```sh
 pip install pythainlp python-docx
-python3 build-docx.py
+python3 build-docx.py                          # manual.md
+python3 build-docx.py sub-realm.md
+python3 build-docx.py wireless-controller.md
 ```
 
 สคริปต์แทรก Zero-Width Space ระหว่างคำไทยก่อนเขียนลง Word

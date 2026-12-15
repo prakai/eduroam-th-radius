@@ -1,6 +1,6 @@
 # ชุดคอนฟิกต้นแบบ freeradius 3 สำหรับ eduroam บน Debian
 
-รุ่น `2026-12-15` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
+รุ่น `2026-12-15a` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
 
 ---
 
@@ -59,6 +59,7 @@ freeradius -XC
 ถ้ามีใครแก้ไฟล์เหล่านั้นด้วยมือ ตัวสร้างจะตรวจพบและ **หยุดโดยไม่เขียนทับ**
 ให้ย้ายสิ่งที่แก้ไปอยู่ใน `site.conf` `clients-local.conf` หรือ `proxy-local.conf` แล้วรันใหม่
 หรือถ้ายืนยันว่าทิ้งได้ ให้ใช้ `./script-generate --force`
+ตัวสร้างแสดงบรรทัดที่ต่างจาก `site.conf` ให้ดูก่อนตัดสินใจ ความลับแสดงเป็น `<hidden>`
 
 ไฟล์เดิมที่จะถูกเขียนทับจะถูกสำรองไว้ที่ `/root/freeradius-template-backup/<วันเวลา>/` ก่อนทุกครั้ง
 
@@ -69,9 +70,8 @@ freeradius -XC
 ตัวสร้างต้องใช้ `python3` ซึ่งติดตั้งได้ด้วย `apt install python3 -y`
 
 **สิ่งที่ตัวสร้างไม่ทำให้ เพราะเป็นการเปลี่ยนโครงสร้าง ไม่ใช่การกรอกค่า**
-การทำ symlink ใน `sites-enabled` และ `mods-enabled` (ยกเว้น `sql-eduroam` ซึ่งตัวสร้างเปิดให้เมื่อ `ACCESS_LOG=mysql`) · การเรียกโมดูล `ldap-eduroam`
-ใน `eduroam-inner-tunnel` (ส่วน `sql-eduroam` ตัวสร้างเปิดให้เมื่อ `BACKEND=sql`) · การเปิดบล็อก NPS และสลับ `Proxy-To-Realm` ·
-การสร้างใบรับรองในไดเร็กทอรี่ `certs` ทั้งสี่อย่างนี้ทำตามคู่มือ
+การทำ symlink ใน `sites-enabled` และ `mods-enabled` (ยกเว้น `sql-eduroam` ซึ่งตัวสร้างเปิดให้เมื่อ `ACCESS_LOG=mysql`) ·
+การติดตั้งแพคเกจของ LDAP และ MySQL · การสร้างใบรับรองในไดเร็กทอรี่ `certs` ทั้งสามอย่างนี้ทำตามคู่มือ
 
 ### วิธีที่ 2 -- กรอกด้วยมือตามคู่มือ
 
@@ -241,7 +241,7 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 | ไฟล์ (ทดสอบเท่านั้น) | `mods-config/files-eduroam/authorize` | ผู้ใช้ทดสอบ **ต้องลบก่อนเปิดใช้งานจริง** |
 | LDAP | `mods-available/ldap-eduroam` | `server` `identity` `password` `basedn` `filter` และวาง CA ของ LDAP ไว้ที่ `certs/ldap-ca.pem` |
 | MySQL | `mods-available/sql-eduroam` | `server` `login` `password` `radius_db` |
-| Microsoft NPS | `proxy-eduroam.conf` | บล็อก `home_server` `home_server_pool` และ `realm` ของ NPS และสลับ `Proxy-To-Realm` ใน `sites-available/eduroam` |
+| Microsoft NPS (ใช้ตัวสร้าง กรอกเพียง `NPS_IP` และ `NPS_SECRET`) | `proxy-eduroam.conf` | บล็อก `home_server` `home_server_pool` และ `realm` ของ NPS และสลับ `Proxy-To-Realm` ใน `sites-available/eduroam` |
 
 การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล (`ACCESS_LOG=mysql`) ใช้ค่าชุด MySQL ชุดเดียวกันนี้
 ไม่ว่าบัญชีผู้ใช้จะมาจากแหล่งใด ดูคู่มือหัวข้อการเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล
@@ -293,7 +293,6 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 16. **บันทึก `reply_log` ของ Access-Reject** เดิมไฟล์ reply-detail มีแต่รายการที่ผ่าน
 17. **`BACKEND=sql` ปรับไฟล์ให้ครบ** ตัวสร้างเปิดบล็อก `sql-eduroam` ใน `eduroam-inner-tunnel`
     และตั้ง `sql_user_name` ตาม `SQL_USER_WITH_REALM` เหลือเพียงติดตั้ง `freeradius-mysql` และทำ symlink
-    เปลี่ยนกลับเป็น `files` ต้องปิดบล็อกเอง
 18. **เพิ่ม `proxy-local.conf`** สำหรับ sub-realm เดิมต้องแก้ `proxy-eduroam.conf` ด้วยมือ แล้วรันตัวสร้างซ้ำไม่ได้
     สถาบันที่เคยเพิ่ม sub-realm ไว้ใน `proxy-eduroam.conf` หรือ `clients-eduroam.conf` ให้ย้ายมาไว้ใน
     `proxy-local.conf` และ `clients-local.conf` ก่อน แล้วจึงรัน `./script-generate --force` หนึ่งครั้ง
@@ -301,6 +300,12 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
     และ `mods-config/files-eduroam/authorize` อยู่ด้วย การแตกทับจึงล้างรายการอุปกรณ์และนำบัญชีทดสอบกลับมา
     รุ่นนี้ย้ายต้นฉบับไปไว้ใน `template-pristine/`
 20. **สคริปต์ทั้งสามแสดงขั้นตอนการทำงาน** และมี `--quiet`
+21. **สลับแหล่งบัญชีได้จาก `BACKEND` ทุกแบบ** ตัวสร้างเปิดบล็อก `ldap-eduroam` หรือ `sql-eduroam` ใน `eduroam-inner-tunnel`
+    และบล็อก NPS พร้อม `Proxy-To-Realm` ให้ และปิดให้เมื่อเปลี่ยนกลับ บล็อกที่สถาบันเปิดเองจะไม่ถูกปิด
+    สถาบันที่เคยเปิดบล็อก NPS ด้วยมือ ให้กรอก `NPS_IP` และ `NPS_SECRET` แล้วใช้ `--force` หนึ่งครั้ง
+22. **แสดงบรรทัดที่แก้ด้วยมือ** เมื่อตัวสร้างหยุด และสำรอง `certs/*.cnf` กับ `xpextensions` ก่อนเขียนทุกครั้ง
+23. **เว้น `NRO_SECRET` ว่างได้ระหว่างติดตั้ง** ตัวสร้างเตือนแล้วทำต่อ `script-check` จะไม่ผ่านจนกว่าจะกรอก
+24. **`script-check` เพิ่มรายการ `conf.backend_ldap`**
 
 ---
 

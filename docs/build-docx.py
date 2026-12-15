@@ -45,8 +45,18 @@ ALIGN_BODY = WD_ALIGN_PARAGRAPH.THAI_JUSTIFY
 SIZE_TH = Pt(16)
 SIZE_MONO = Pt(11)
 HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
-VERSION = "2026-12-15"
-OUT = "eduroam-setup-workshop-debian-main-%s.docx" % VERSION
+VERSION = "2026-12-15a"
+
+# ไฟล์ต้นทางรับจากบรรทัดคำสั่งได้ ไม่ส่งมาก็ใช้ manual.md เหมือนเดิม
+#   python3 build-docx.py
+#   python3 build-docx.py wireless-controller.md
+SRC = sys.argv[1] if len(sys.argv) > 1 else "manual.md"
+_STEM = {
+    "manual.md":               "eduroam-setup-workshop-debian-main",
+    "wireless-controller.md":  "eduroam-setup-workshop-wireless-controller",
+    "sub-realm.md":            "eduroam-setup-workshop-debian-sub",
+}
+OUT = "%s-%s.docx" % (_STEM.get(SRC, os.path.splitext(SRC)[0]), VERSION)
 
 def set_lang(el, val="th-TH"):
     """ตั้งภาษาตรวจคำสะกดบน rPr เพื่อไม่ให้ Word ขีดเส้นแดงใต้คำไทย"""
@@ -136,19 +146,19 @@ def add_note(doc, paras):
     doc.add_paragraph().paragraph_format.space_after = Pt(6)
     return t
 
-def emit_runs(p, md):
+def emit_runs(p, md, bold=False):
     """ใส่ข้อความลงย่อหน้า รองรับ **ตัวหนา** และ `โค้ด` ในบรรทัด"""
     for part in re.split(r"(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)", md):
         if not part:
             continue
         if part.startswith("**") and part.endswith("**"):
-            r = p.add_run(insert_zwsp(part[2:-2])); style_run(r, bold=True)
+            emit_runs(p, part[2:-2], bold=True)     # ในตัวหนามี `โค้ด` ได้
         elif part.startswith("`") and part.endswith("`"):
-            r = p.add_run(part[1:-1]); style_run(r, mono=True)
+            r = p.add_run(part[1:-1]); style_run(r, mono=True, bold=bold)
         elif part.startswith("*") and part.endswith("*"):
-            r = p.add_run(insert_zwsp(part[1:-1])); style_run(r); r.italic = True
+            r = p.add_run(insert_zwsp(part[1:-1])); style_run(r, bold=bold); r.italic = True
         else:
-            r = p.add_run(insert_zwsp(part)); style_run(r)
+            r = p.add_run(insert_zwsp(part)); style_run(r, bold=bold)
     return p
 
 THAI = re.compile(r"[\u0E00-\u0E7F]")
@@ -206,7 +216,7 @@ def shade(p, fill="F2F2F2"):
     sh.set(qn("w:val"), "clear"); sh.set(qn("w:fill"), fill)
     pr.append(sh)
 
-lines = open("manual.md", encoding="utf-8").read().split("\n")
+lines = open(SRC, encoding="utf-8").read().split("\n")
 doc = Document()
 
 sec = doc.sections[0]
@@ -291,8 +301,7 @@ while i < len(lines):
                     cp.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
                     cp.paragraph_format.line_spacing = 1.0
                     cp.paragraph_format.space_after = Pt(2)
-                    run = cp.add_run(insert_zwsp(txt.replace("**", "")))
-                    style_run(run, bold=(ri == 0))
+                    emit_runs(cp, txt, bold=(ri == 0))
             tbl_count += 1
             add_para(doc, "", space_after=4)
         continue

@@ -46,11 +46,14 @@ What the words in the output mean
     same    the file already holds exactly this, so it was not touched
     keep    the file belongs to your site, never overwritten
     skip    does not apply to the values you chose
-    edit    changed by hand after it was generated, so it was left alone
+    edit    changed by hand after it was generated, so it was left alone.
+            The lines that differ from site.conf are listed before it stops
 """
 
+import difflib
 import hashlib
 import ipaddress
+import itertools
 import os
 import re
 import shutil
@@ -175,6 +178,7 @@ post-auth {
 }"""
 
 MARKER = "#@generated-by"
+MARKED_LOOKUP = "\t# enabled by script-generate"
 HEADER_LINES = 3
 
 errors = []
@@ -298,7 +302,8 @@ def validate(v):
     if role == "main":
         sec = v.get("NRO_SECRET", "")
         if not sec or sec == PLACEHOLDER_SECRET:
-            fail("NRO_SECRET is not filled in. Request it from the eduroam-TH operators")
+            warn("NRO_SECRET is not filled in. Only users of your own realm can be "
+                 "tested until you fill it in and run this script again.")
         elif len(sec) < 12:
             warn("NRO_SECRET is shorter than 12 characters")
     else:
@@ -334,6 +339,10 @@ def validate(v):
         for key in ("NPS_IP", "NPS_SECRET"):
             if not v.get(key):
                 fail("BACKEND=nps requires %s" % key)
+        try:
+            ipaddress.ip_address(v.get("NPS_IP") or "::")
+        except ValueError:
+            fail("NPS_IP must be an IP address, not %s" % v["NPS_IP"])
 
     access = v.get("ACCESS_LOG", "none")
     if access not in ("none", "mysql"):
@@ -472,9 +481,49 @@ def apply_realm(text, v):
     return text
 
 
+def uncomment(block):
+    return re.sub(r"^([ \t]*)#", r"\1", block, flags=re.M)
+
+
+def use_nps(text, v, dst):
+    """Enable the NPS blocks that the source ships commented out.
+
+    Run before apply_secrets(), which fills the secret of the NRO into every
+    active line that still holds the example value.
+    """
+    def swap(pattern, change):
+        nonlocal text
+        text, hits = re.subn(pattern, lambda m: change(m.group(0)), text,
+                             flags=re.M)
+        if hits != 1:
+            fail("the source of %s should have exactly one NPS block of each "
+                 "kind, found %d. Unpack the template again." % (dst, hits))
+
+    def home_server(block):
+        block = uncomment(block)
+        block = re.sub(r"^(\tipaddr = ).*$", lambda m: m.group(1) + v["NPS_IP"],
+                       block, flags=re.M)
+        return re.sub(r"^(\tsecret = ).*$", lambda m: m.group(1) + v["NPS_SECRET"],
+                      block, flags=re.M)
+
+    if os.path.basename(dst) == "proxy-eduroam.conf":
+        swap(r"^#home_server nps-\S+ \{\n(?:#.*\n)*?#\}$", home_server)
+        swap(r"^#home_server_pool nps-\S+ \{\n(?:#.*\n)*?#\}$", uncomment)
+        swap(r"^#realm nps\.\S+ \{\n(?:#.*\n)*?#\}$", uncomment)
+    elif dst == os.path.join("sites-available", "eduroam"):
+        swap(r"^\t\tupdate control \{\n\t\t\tProxy-To-Realm := LOCAL\n\t\t\}$",
+             lambda b: re.sub(r"^\t\t", "\t\t#", b, flags=re.M))
+        swap(r"^\t\t#update control \{\n\t\t#\tProxy-To-Realm := \"nps\..*\n\t\t#\}$",
+             uncomment)
+    return text
+
+
 def apply_secrets(text, v, status_secret):
     role = v.get("ROLE", "main")
-    peer = v["NRO_SECRET"] if role == "main" else v["PARENT_SECRET"]
+    # An empty secret would be accepted by freeradius. Keep the example value,
+    # which script-check reports.
+    peer = (v.get("NRO_SECRET") or PLACEHOLDER_SECRET) if role == "main" \
+        else v["PARENT_SECRET"]
     text = replace_outside_comments(text, PLACEHOLDER_SECRET, peer)
     if role == "sub" and v.get("PARENT_IP"):
         # Address of the main realm server, used in home_server, in client
@@ -536,27 +585,46 @@ def patch_access_query(path, dry_run):
     return patch_file(path, new, text, dry_run)
 
 
-def enable_sql_lookup(path, dry_run):
-    """Uncomment the sql-eduroam block of eduroam-inner-tunnel.
+def set_account_lookup(path, backend, dry_run):
+    """Call the module of BACKEND in eduroam-inner-tunnel, and only that one.
 
-    Only that block. A site may have edited the rest by hand, so when the
-    block is not in the shape the template ships, stop instead of guessing.
+    Only the two blocks are touched. A block this script enabled carries
+    MARKED_LOOKUP, and is commented out again when BACKEND changes. A block
+    without the mark was enabled by the site, perhaps to use two sources
+    together, so it stays and is only reported.
     """
     if not os.path.exists(path):
-        fail("%s not found, so BACKEND=sql cannot work" % path)
+        if backend in ("sql", "ldap"):
+            fail("%s not found, so BACKEND=%s cannot work" % (path, backend))
         return None
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    if re.search(r"^[ \t]*sql-eduroam\b", text, re.M):
-        return "same"
-    new, hits = re.subn(
-        r"^[ \t]*#sql-eduroam \{\n(?:[ \t]*#[ \t].*\n)*[ \t]*#\}$",
-        lambda m: re.sub(r"^([ \t]*)#", r"\1", m.group(0), flags=re.M),
-        text, flags=re.M)
-    if hits != 1:
-        fail("%s should have exactly one commented-out sql-eduroam block, found "
-             "%d. Add the call by hand, see the manual, the chapter on MySQL" % (path, hits))
-        return None
+    new = text
+    for name in ("ldap", "sql"):
+        module = name + "-eduroam"
+        active = re.search(r"^[ \t]*%s\b" % module, new, re.M)
+        if name == backend and not active:
+            new, hits = re.subn(
+                r"^[ \t]*#%s \{\n(?:[ \t]*#[ \t].*\n)*[ \t]*#\}$" % module,
+                lambda m: uncomment(m.group(0)).replace("{", "{" + MARKED_LOOKUP, 1),
+                new, flags=re.M)
+            if hits != 1:
+                fail("%s should have exactly one commented-out %s block, found "
+                     "%d. Add the call by hand, see the manual, the chapter on "
+                     "this account source" % (path, module, hits))
+                return None
+        elif name != backend and active:
+            new, hits = re.subn(
+                r"^([ \t]*)%s \{%s\n(?:\1.*\n)*?\1\}$"
+                % (module, re.escape(MARKED_LOOKUP)),
+                lambda m: re.sub("^" + m.group(1), m.group(1) + "#",
+                                 m.group(0).replace(MARKED_LOOKUP, "", 1),
+                                 flags=re.M),
+                new, flags=re.M)
+            if hits != 1:
+                warn("%s still looks up accounts with %s although BACKEND is %s. "
+                     "Comment that block out if it is no longer wanted."
+                     % (path, module, backend))
     return patch_file(path, new, text, dry_run)
 
 
@@ -654,6 +722,7 @@ def patch_cert_cnf(path, v, key_password, common_name, dry_run):
     if new == "\n".join(lines):
         return "same"
     if not dry_run:
+        backup(path)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(new)
     return "write"
@@ -706,6 +775,7 @@ def patch_server_san(path, name, dry_run):
     if new == "\n".join(lines):
         return "same"
     if not dry_run:
+        backup(path)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(new)
     return "write"
@@ -773,7 +843,8 @@ def show_checked(v):
             (sql, "SQL_*", "BACKEND is %s and the access log is off" % backend),
             (backend == "nps", "NPS_*", "BACKEND is %s" % backend)):
         if used:
-            row("ok", keys, "set")
+            empty = keys == "NRO_SECRET" and not v.get(keys)
+            row("warn" if empty else "ok", keys, "empty" if empty else "set")
         else:
             row("skip", keys, "not needed, " + why)
     for w in warnings:
@@ -784,10 +855,12 @@ def describe(dst, v):
     """One short phrase on what a file holds, shown beside its name."""
     role, backend = v.get("ROLE", "main"), v["BACKEND"]
     access = v.get("ACCESS_LOG", "none")
+    nps = ", and the NPS" if backend == "nps" else ""
     unused = "not in use, BACKEND is %s" % backend
     return {
-        "proxy-eduroam.conf": "realm and NRO servers with their secret"
-        if role == "main" else "realm and main realm server with its secret",
+        "proxy-eduroam.conf": ("realm and NRO servers with their secret"
+                               if role == "main" else
+                               "realm and main realm server with its secret") + nps,
         "clients-eduroam.conf": "NRO servers with their secret"
         if role == "main" else "main realm server with its secret",
         "eduroam": "realm tests, listen on %s, Operator-Name" % v["ADDRESS_FAMILY"],
@@ -800,6 +873,31 @@ def describe(dst, v):
         "eduroam-access.conf": "access log is off" if access != "mysql"
         else "access log to the database",
     }.get(os.path.basename(dst), "")
+
+
+SECRET_LINE = re.compile(r"^(.*(?:secret|password)\w*[\"']?\s*[:+]?=\s*)\S.*$", re.I)
+
+
+def show_edits(current, wanted, offset, limit):
+    """List the lines of a hand-edited file that --force would change."""
+    def shown(line):
+        if line is None:
+            return "(no such line)"
+        return re.sub(r"\s+", " ", SECRET_LINE.sub(r"\1<hidden>", line)).strip() \
+            or "(empty line)"
+
+    old, new = current.split("\n"), wanted.split("\n")
+    pairs = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
+            None, old, new, autojunk=False).get_opcodes():
+        if tag != "equal":
+            pairs += [(i1 + n, a, b) for n, (a, b) in enumerate(
+                itertools.zip_longest(old[i1:i2], new[j1:j2]))]
+    for n, a, b in pairs[:limit]:
+        print("    line %-5d in the file     %s" % (n + 1 + offset, shown(a)))
+        print("               site.conf says  %s" % shown(b))
+    if limit is not None and len(pairs) > limit:
+        print("    and %d more, list them all with  --dry-run" % (len(pairs) - limit))
 
 
 # -------------------------------------------------------------------- main
@@ -847,13 +945,11 @@ def next_steps(v):
         if not os.path.lexists(os.path.join("mods-enabled", name)):
             todo.append("(cd mods-enabled && ln -s ../mods-available/%s)" % name)
     if backend == "ldap":
-        todo.append("Put the LDAP CA certificate at certs/ldap-ca.pem, and call\n"
-                    "ldap-eduroam in sites-available/eduroam-inner-tunnel")
+        if not os.path.exists(os.path.join("certs", "ldap-ca.pem")):
+            todo.append("Put the CA certificate of the LDAP server at certs/ldap-ca.pem")
     elif backend == "nps":
-        todo.append("Uncomment the nps home_server, home_server_pool and realm blocks\n"
-                    "in proxy-eduroam.conf, then switch Proxy-To-Realm in\n"
-                    "sites-available/eduroam. Both change the structure, so the\n"
-                    "generator leaves them to you")
+        todo.append("Register this server as a RADIUS client on the NPS, with the\n"
+                    "same secret as NPS_SECRET")
     elif backend == "files":
         todo.append("Set a test user in mods-config/files-eduroam/authorize, and\n"
                     "remove it before going into service")
@@ -960,6 +1056,8 @@ def main():
                 pristine = fh.read()
             text = select_family(pristine, family)
             text = apply_realm(text, v)
+            if v["BACKEND"] == "nps":
+                text = use_nps(text, v, dst)
             text = apply_secrets(text, v, status_secret)
 
         base = os.path.basename(dst)
@@ -995,21 +1093,23 @@ def main():
                 # No header. If identical to the shipped source, nobody has
                 # touched it.
                 if current != pristine and not force:
-                    hand_edited.append(dst)
+                    hand_edited.append((dst, current, text, 0))
                     continue
             else:
                 sha, old_body = parsed
                 if sha != body_hash(old_body) and not force:
                     # Header present but the body does not match its
                     # fingerprint, so it was edited after generation
-                    hand_edited.append(dst)
+                    hand_edited.append((dst, old_body, text, HEADER_LINES))
                     continue
                 if old_body == text:
                     results.append((dst, None))
                     continue
         results.append((dst, add_header(text, src)))
 
-    for dst in hand_edited:
+    if errors:
+        stop("The change to BACKEND=nps is not complete. No file was written.")
+    for dst, _, _, _ in hand_edited:
         row("edit", dst, "changed by hand, left alone")
     row("ok", "%d files" % len(results), "safe to write")
 
@@ -1041,30 +1141,26 @@ def main():
     # Accounts in the database. Before the stop below, because these files are
     # not affected by a hand edit elsewhere.
     tunnel = os.path.join("sites-available", "eduroam-inner-tunnel")
-    if v["BACKEND"] == "sql":
-        state = enable_sql_lookup(tunnel, dry_run)
+    backend = v["BACKEND"]
+    state = set_account_lookup(tunnel, backend, dry_run)
+    if state:
+        done(state, tunnel, "look up accounts with %s-eduroam" % backend
+             if backend in ("sql", "ldap") else "account lookup for BACKEND=%s" % backend)
+    if backend == "sql" and "SQL_USER_WITH_REALM" in v:
+        state = set_sql_user_name(queries, v["SQL_USER_WITH_REALM"], dry_run)
         if state:
-            done(state, tunnel, "look up accounts with sql-eduroam")
-        if "SQL_USER_WITH_REALM" in v:
-            state = set_sql_user_name(queries, v["SQL_USER_WITH_REALM"], dry_run)
-            if state:
-                done(state, os.path.basename(queries),
-                     "account names %s the realm" % (
-                         "with" if v["SQL_USER_WITH_REALM"] == "yes" else "without"))
-        if errors:
-            stop("The change to BACKEND=sql is not complete.")
-    elif os.path.exists(tunnel):
-        with open(tunnel, encoding="utf-8") as fh:
-            if re.search(r"^[ \t]*sql-eduroam\b", fh.read(), re.M):
-                warn("%s still looks up accounts with sql-eduroam although "
-                     "BACKEND is %s. Comment that block out if it is no "
-                     "longer wanted." % (tunnel, v["BACKEND"]))
+            done(state, os.path.basename(queries),
+                 "account names %s the realm" % (
+                     "with" if v["SQL_USER_WITH_REALM"] == "yes" else "without"))
+    if errors:
+        stop("The change to BACKEND=%s is not complete." % backend)
 
     if hand_edited:
         print("\nStopped before step 5. These files were changed by hand, so they")
         print("were left alone and may not match site.conf:\n")
-        for f in hand_edited:
+        for f, current, wanted, offset in hand_edited:
             print("  %s" % f)
+            show_edits(current, wanted, offset, None if dry_run else 20)
         print("\nTo let the generator write them again, move your changes into")
         print("site.conf, clients-local.conf or proxy-local.conf, then run")
         print("./script-generate --force")
@@ -1079,10 +1175,17 @@ def main():
             stop("The change to ACCESS_LOG=mysql is not complete.")
         done(state, os.path.basename(queries), "the query that records one row per login")
         done(enable_sql_module(dry_run), link, "load the database module")
-    elif v["BACKEND"] != "sql" and os.path.lexists(link):
-        warn("mods-enabled/sql-eduroam is enabled but neither BACKEND "
-             "nor ACCESS_LOG uses it. Remove the link if it is no "
-             "longer needed:  rm mods-enabled/sql-eduroam")
+    for name in ("sql", "ldap"):
+        if name == backend or (name == "sql" and access_log):
+            continue
+        link = os.path.join("mods-enabled", name + "-eduroam")
+        called = False
+        if os.path.exists(tunnel):
+            with open(tunnel, encoding="utf-8") as fh:
+                called = re.search(r"^[ \t]*%s-eduroam\b" % name, fh.read(), re.M)
+        if os.path.lexists(link) and not called:
+            warn("%s is enabled but nothing in site.conf uses it. Remove the link "
+                 "if it is no longer needed:  rm %s" % (link, link))
 
     step(5, "Writing certificate settings")
     certs = "certs"

@@ -416,28 +416,29 @@ def check_proxy_local(cd):
             "It was generated from an older template. Run ./script-generate.")
 
 
-# ------------------------------------------------ accounts in the database
+# ---------------------------------------------------------- account source
 
-def check_backend_sql(cd, site):
+def check_backend(cd, site):
     """freeradius -XC also passes when the module is never asked for accounts."""
-    if site.get("BACKEND") != "sql":
-        add("conf.backend_sql", SKIP, "BACKEND is not sql")
-        return
     tunnel = no_comment(read(os.path.join(cd, "sites-available",
                                           "eduroam-inner-tunnel")) or "")
-    missing = []
-    if not os.path.exists(os.path.join(cd, "mods-enabled", "sql-eduroam")):
-        missing.append("  - the module is not enabled: cd mods-enabled && "
-                       "ln -s ../mods-available/sql-eduroam")
-    if not re.search(r"^\s*sql-eduroam\b", tunnel, re.M):
-        missing.append("  - sites-available/eduroam-inner-tunnel does not call "
-                       "sql-eduroam: run ./script-generate")
-    if missing:
-        add("conf.backend_sql", FAIL,
-            "BACKEND=sql but accounts are not read from the database",
-            "\n".join(missing))
-    else:
-        add("conf.backend_sql", PASS, "accounts are read from the database")
+    for name, where in (("sql", "the database"), ("ldap", "LDAP")):
+        code, module = "conf.backend_" + name, name + "-eduroam"
+        if site.get("BACKEND") != name:
+            add(code, SKIP, "BACKEND is not " + name)
+            continue
+        missing = []
+        if not os.path.exists(os.path.join(cd, "mods-enabled", module)):
+            missing.append("  - the module is not enabled: cd mods-enabled && "
+                           "ln -s ../mods-available/" + module)
+        if not re.search(r"^\s*%s\b" % module, tunnel, re.M):
+            missing.append("  - sites-available/eduroam-inner-tunnel does not call "
+                           "%s: run ./script-generate" % module)
+        if missing:
+            add(code, FAIL, "BACKEND=%s but accounts are not read from %s"
+                % (name, where), "\n".join(missing))
+        else:
+            add(code, PASS, "accounts are read from " + where)
 
 
 # ------------------------------------------------------------- access log
@@ -904,7 +905,7 @@ def main():
         ("NRO secret is the same in every place", lambda: check_nro_secret(cd, info)),
         ("Address family", lambda: check_family(cd, info)),
         ("Sub-realm file", lambda: check_proxy_local(cd)),
-        ("Accounts in the database", lambda: check_backend_sql(cd, site)),
+        ("Account source", lambda: check_backend(cd, site)),
         ("Access log", lambda: check_access_log(cd, site, realm, info)),
         ("Certificates", lambda: check_certs(cd, info)),
         ("Security before going into service", lambda: check_security(cd, info)),

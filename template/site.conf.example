@@ -68,6 +68,8 @@ ADDRESS_FAMILY=ipv4
 # Shared secret issued by the eduroam-TH operators.
 # The same value is used for both nro1 and nro2. The generator copies it
 # into all four places that need it.
+# You may leave it empty while you install and test with your own accounts. Fill
+# it in and run ./script-generate again before connecting to the NRO.
 NRO_SECRET=
 
 #----------------------------------------------------------------------
@@ -123,10 +125,10 @@ STATUS_SECRET=
 # sql   = MySQL or MariaDB
 # nps   = Microsoft NPS
 #
-# The generator fills in the values for every backend, but enabling the
-# module (the ln -s under mods-enabled) and switching Proxy-To-Realm for
-# nps are still manual steps from the manual, because they change the
-# structure of the configuration rather than fill in a value.
+# The generator fills in the values and switches the account lookup to the
+# source you choose. For ldap and sql, installing the package and enabling the
+# module (the ln -s under mods-enabled) are still yours to do, see the manual.
+# Changing back to another source works the same way.
 BACKEND=files
 
 # BACKEND=ldap only
@@ -153,6 +155,8 @@ SQL_DB=radius
 SQL_USER_WITH_REALM=no
 
 # BACKEND=nps only
+# An IP address, not a host name. Register this server as a RADIUS client on
+# the NPS with the same secret.
 NPS_IP=
 NPS_SECRET=
 

@@ -23,6 +23,7 @@ Check codes
     cert.*  certificates
     sec.*   security before going into service
     nro.*   connectivity to the eduroam-TH NRO
+    parent.*  connectivity to the main realm server, when ROLE=sub
     idp.*   real EAP authentication
     tmpl.*  template version
 
@@ -32,7 +33,8 @@ Check codes
 
 Usage
     ./script-check                        local checks only, no network
-    ./script-check --network              also check connectivity to the NRO
+    ./script-check --network              also check connectivity to the NRO,
+                                           or to the main realm when ROLE=sub
     ./script-check --user u@realm         test EAP with a real account
                                            (password is asked for, or set
                                             EDUROAM_TEST_PASSWORD)
@@ -46,6 +48,7 @@ Usage
 
 import getpass
 import hashlib
+import ipaddress
 import os
 import re
 import shutil
@@ -176,7 +179,23 @@ def detect_realm(cd, site):
     return None
 
 
-def check_realm_consistency(cd, realm, info):
+def is_sub_realm(cd, site):
+    """A sub-realm server sends to the main realm, so nothing about the NRO applies.
+    Without a site.conf the role is read from where "realm eduroam" points."""
+    if site.get("ROLE"):
+        return site["ROLE"] == "sub"
+    proxy = no_comment(read(os.path.join(cd, "proxy-eduroam.conf")) or "")
+    pool = value_of(block(proxy, "realm", "eduroam") or "", "auth_pool")
+    return bool(pool) and pool != "eduroam-th"
+
+
+def block(text, kind, name):
+    """Return the body of "kind name { ... }" in text without comments."""
+    m = re.search(r"^%s\s+%s\s*\{(.*?)\n\}" % (kind, re.escape(name)), text, re.S | re.M)
+    return m.group(1) if m else None
+
+
+def check_realm_consistency(cd, realm, info, sub):
     if not realm:
         add("conf.realm.consistent", SKIP,
             "cannot determine the site realm, so consistency cannot be checked")
@@ -194,6 +213,15 @@ def check_realm_consistency(cd, realm, info):
         ("eduroam-realm-checks.conf", "%s$/i" % esc,
          "regular expression gating the consumer-domain list"),
     ]
+    if sub:
+        expect = [e for e in expect if "sub-realm" not in e[2]]
+        # The list is gated by the main realm, which covers this one
+        gate = no_comment(read(os.path.join(cd, "eduroam-realm-checks.conf")) or "")
+        labels = realm.split(".")
+        for i in range(1, len(labels) - 1):
+            needle = "\\.)*%s$/i" % "\\.".join(labels[i:])
+            if needle in gate:
+                expect[-1] = (expect[-1][0], needle, expect[-1][2])
     missing = []
     for fname, needle, what in expect:
         text = read(os.path.join(cd, fname))
@@ -209,7 +237,7 @@ def check_realm_consistency(cd, realm, info):
             "\n".join("  - " + m for m in missing))
     else:
         add("conf.realm.consistent", PASS,
-            "realm %s matches in all 5 places in the configuration" % realm)
+            "realm %s matches in all %d places in the configuration" % (realm, len(expect)))
 
     # emailAddress in the certificate files
     bad = []
@@ -354,7 +382,96 @@ def check_nro_secret(cd, info):
             % info["nro.secret.fingerprint"])
 
 
-def check_family(cd, info):
+def parent_servers(cd):
+    """Return (name, address, port, secret) of each main realm server in use."""
+    proxy = no_comment(read(os.path.join(cd, "proxy-eduroam.conf")) or "")
+    pool = value_of(block(proxy, "realm", "eduroam") or "", "auth_pool") or ""
+    members = re.findall(r"^\s*home_server\s*=\s*(\S+)",
+                         block(proxy, "home_server_pool", pool) or "", re.M)
+    out = []
+    for name in members:
+        body = block(proxy, "home_server", name) or ""
+        out.append((name, address_of(body), value_of(body, "port") or "1812",
+                    value_of(body, "secret") or ""))
+    return out
+
+
+def address_of(body):
+    """The address in one spelling, or None when it is missing or still the example."""
+    for key in ("ipaddr", "ipv4addr", "ipv6addr"):
+        try:
+            return str(ipaddress.ip_address(value_of(body, key) or ""))
+        except ValueError:
+            pass
+    return None
+
+
+def check_parent(cd, info):
+    """ROLE=sub: the main realm takes the place of the NRO."""
+    for cid in ("conf.nro.both", "conf.nro.pool", "conf.nro.balance_key",
+                "conf.secret.nro"):
+        add(cid, SKIP, "this is a sub-realm server, only the main realm talks to the NRO")
+
+    servers = parent_servers(cd)
+    if not servers:
+        add("conf.parent", FAIL, "no main realm server is configured",
+            "realm eduroam in proxy-eduroam.conf must lead to its home_server.\n"
+            "Set ROLE and PARENT_* in site.conf, then run ./script-generate")
+        add("conf.secret.parent", SKIP, "no main realm server is configured")
+        return
+
+    cbody = no_comment(read(os.path.join(cd, "clients-eduroam.conf")) or "")
+    clients = {}
+    for m in re.finditer(r"^client\s+\S+\s*\{(.*?)\n\}", cbody, re.S | re.M):
+        clients[address_of(m.group(1))] = value_of(m.group(1), "secret")
+    site = no_comment(read(os.path.join(cd, "sites-available", "eduroam")) or "")
+    guarded = set()
+    for a in re.findall(r"&Packet-Src-IP(?:v6)?-Address\s*==\s*([0-9a-fA-F.:]+)", site):
+        try:
+            guarded.add(str(ipaddress.ip_address(a)))
+        except ValueError:
+            pass
+
+    problems, secrets = [], []
+    for name, addr, _, secret in servers:
+        secrets.append(secret)
+        if not addr:
+            problems.append("home_server %s has no valid address" % name)
+            continue
+        if addr not in clients:
+            problems.append("%s is not declared as a client in clients-eduroam.conf" % addr)
+        else:
+            secrets.append(clients[addr] or "")
+            if clients[addr] != secret:
+                secrets.append(None)        # does not match its own client block
+        if addr not in guarded:
+            problems.append("%s is missing from the loop guard in sites-available/eduroam" % addr)
+    if problems:
+        add("conf.parent", FAIL, "the main realm server is not configured in every place",
+            "\n".join("  - " + p for p in problems)
+            + "\n  Check PARENT_IP in site.conf, then run ./script-generate")
+    else:
+        add("conf.parent", PASS, "the main realm server is configured: "
+            + ", ".join(s[1] for s in servers))
+
+    info["parent.secret.fingerprint"] = fingerprint(servers[0][3])
+    if "" in secrets or "XXXXXXXXXXXXXXXX" in secrets:
+        add("conf.secret.parent", FAIL,
+            "the secret shared with the main realm is empty or still the example value")
+    elif None in secrets:
+        add("conf.secret.parent", FAIL,
+            "the secret shared with the main realm differs between the two files",
+            "proxy-eduroam.conf must match clients-eduroam.conf")
+    elif min(len(s) for s in secrets) < 12:
+        add("conf.secret.parent", WARN,
+            "the secret shared with the main realm is shorter than 12 characters")
+    else:
+        add("conf.secret.parent", PASS,
+            "the secret shared with the main realm matches in both files, fingerprint %s"
+            % info["parent.secret.fingerprint"])
+
+
+def check_family(cd, info, sub):
     site = read(os.path.join(cd, "sites-available", "eduroam"))
     proxy = read(os.path.join(cd, "proxy-eduroam.conf"))
     if site is None or proxy is None:
@@ -381,17 +498,26 @@ def check_family(cd, info):
     pbody = no_comment(proxy)
     nro_v4 = NRO1_IP in pbody
     nro_v6 = "2001:3c8:e100:1024::6" in pbody
+    peer = "the NRO"
+    if sub:
+        peer = "the main realm"
+        addrs = [s[1] for s in parent_servers(cd) if s[1]]
+        nro_v4 = any("." in a for a in addrs)
+        nro_v6 = any(":" in a for a in addrs)
+        if not addrs:
+            add("conf.family", SKIP, "no main realm address to compare with")
+            return
     if fam == "ipv4" and nro_v4 and not nro_v6:
-        add("conf.family", PASS, "IPv4 is used consistently in both listen and the NRO settings")
+        add("conf.family", PASS, "IPv4 is used consistently in both listen and %s settings" % peer)
     elif fam == "ipv6" and nro_v6 and not nro_v4:
-        add("conf.family", PASS, "IPv6 is used consistently in both listen and the NRO settings")
+        add("conf.family", PASS, "IPv6 is used consistently in both listen and %s settings" % peer)
     elif fam == "both families":
         pass
     else:
         add("conf.family", FAIL,
-            "address families disagree: listen uses %s but the NRO is configured as %s"
-            % (fam, "IPv4" if nro_v4 else "IPv6"),
-            "requests will not reach the NRO, or its replies will not reach this machine")
+            "address families disagree: listen uses %s but %s is configured as %s"
+            % (fam, peer, "IPv4" if nro_v4 else "IPv6"),
+            "requests will not reach %s, or its replies will not reach this machine" % peer)
 
 
 # -------------------------------------------------- files that belong to the site
@@ -763,6 +889,39 @@ def check_nro_reachable(cd, local_secret, do_network):
                 "check the outbound UDP/1812 firewall rule and the configured secret")
 
 
+def check_parent_reachable(cd, do_network):
+    for cid in ("nro.reachable.nro1", "nro.reachable.nro2"):
+        add(cid, SKIP, "this is a sub-realm server, only the main realm talks to the NRO")
+    cid = "parent.reachable"
+    if not do_network:
+        add(cid, SKIP, "network not checked. Use --network to test the main realm server.")
+        return
+    if not shutil.which("radclient"):
+        add(cid, SKIP, "the radclient command was not found")
+        return
+    servers = [s for s in parent_servers(cd)
+               if s[1] and s[3] not in ("", "XXXXXXXXXXXXXXXX")]
+    if not servers:
+        add(cid, SKIP, "the address or secret of the main realm is not configured")
+        return
+    silent = []
+    for _, addr, port, secret in servers:
+        v6 = ":" in addr
+        rc, _out = run(["radclient"] + (["-6"] if v6 else [])
+                       + ["-t", "4", "-r", "1", ("[%s]:%s" if v6 else "%s:%s") % (addr, port),
+                          "status", secret],
+                       stdin_data="Message-Authenticator = 0x00\n", timeout=30)
+        if rc != 0:
+            silent.append(addr)
+    if silent:
+        add(cid, FAIL, "the main realm server did not answer Status-Server: "
+            + ", ".join(silent),
+            "check the outbound UDP/1812 firewall rule, the secret, and that the main\n"
+            "realm has declared this machine in its clients-local.conf")
+    else:
+        add(cid, PASS, "the main realm server answered Status-Server")
+
+
 # ------------------------------------------------------------------- idp
 
 def check_eap(cd, user, password, local_secret):
@@ -895,20 +1054,30 @@ def main():
 
     info = {}
     realm = detect_realm(cd, site)
+    sub = is_sub_realm(cd, site)
+    info["site.role"] = "sub" if sub else "main"
+    if sub:
+        upstream = [("Main realm server and its secret", lambda: check_parent(cd, info))]
+    else:
+        upstream = [
+            ("NRO server pool", lambda: check_nro_pool(cd)),
+            ("NRO secret is the same in every place", lambda: check_nro_secret(cd, info)),
+        ]
     steps = [
         ("Template version", lambda: check_template(cd, info)),
         ("Syntax, with freeradius -XC", lambda: check_syntax(cd, info)),
         ("Realm is the same in every file",
-         lambda: check_realm_consistency(cd, realm, info)),
+         lambda: check_realm_consistency(cd, realm, info, sub)),
         ("Operator-Name", lambda: check_operator_name(cd, realm)),
-        ("NRO server pool", lambda: check_nro_pool(cd)),
-        ("NRO secret is the same in every place", lambda: check_nro_secret(cd, info)),
-        ("Address family", lambda: check_family(cd, info)),
+        *upstream,
+        ("Address family", lambda: check_family(cd, info, sub)),
         ("Sub-realm file", lambda: check_proxy_local(cd)),
         ("Account source", lambda: check_backend(cd, site)),
         ("Access log", lambda: check_access_log(cd, site, realm, info)),
         ("Certificates", lambda: check_certs(cd, info)),
         ("Security before going into service", lambda: check_security(cd, info)),
+        ("Connection to the main realm", lambda: check_parent_reachable(cd, do_network))
+        if sub else
         ("Connection to the NRO",
          lambda: check_nro_reachable(cd, local_secret, do_network)),
         ("Login with a real account",

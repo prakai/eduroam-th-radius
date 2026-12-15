@@ -95,7 +95,7 @@ cp -n template-pristine/mods-config/files-eduroam/authorize  mods-config/files-e
 
 ```
 ./script-check                     ตรวจเฉพาะในเครื่อง ไม่แตะเครือข่าย
-./script-check --network           ตรวจการติดต่อ nro1 และ nro2 ด้วย
+./script-check --network           ตรวจการติดต่อ nro1 และ nro2 ด้วย (ROLE=sub ตรวจเครื่องของ realm หลัก)
 ./script-check --user u@realm      ทดสอบยืนยันตัวตนจริงด้วย PEAP และ TTLS
 ```
 
@@ -110,6 +110,7 @@ cp -n template-pristine/mods-config/files-eduroam/authorize  mods-config/files-e
 | `cert.*` | มีใบรับรอง · วันหมดอายุ · ออกโดย CA ที่ตั้งไว้ · **รหัสผ่านกุญแจถอดกุญแจจริงได้** |
 | `sec.*` | ลบผู้ใช้ทดสอบแล้ว · ไม่มี client ที่ใช้ secret ตัวอย่าง · สิทธิ์ของกุญแจ · สิทธิ์ของ `site.conf` |
 | `nro.*` | nro1 และ nro2 ตอบ Status-Server (ต้องใช้ `--network`) |
+| `parent.*` | เครื่องของ realm หลักตอบ Status-Server (เฉพาะ `ROLE=sub` และต้องใช้ `--network`) |
 | `idp.*` | ยืนยันตัวตนด้วย PEAP และ TTLS สำเร็จจริง (ต้องใช้ `--user`) |
 
 สถานะมีสี่แบบ **ผ่าน · ไม่ผ่าน · ข้อสังเกต · ข้ามไป** และสคริปต์คืนค่าออกเป็น 1
@@ -306,6 +307,9 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 22. **แสดงบรรทัดที่แก้ด้วยมือ** เมื่อตัวสร้างหยุด และสำรอง `certs/*.cnf` กับ `xpextensions` ก่อนเขียนทุกครั้ง
 23. **เว้น `NRO_SECRET` ว่างได้ระหว่างติดตั้ง** ตัวสร้างเตือนแล้วทำต่อ `script-check` จะไม่ผ่านจนกว่าจะกรอก
 24. **`script-check` เพิ่มรายการ `conf.backend_ldap`**
+25. **`script-check` ตรวจเครื่อง Sub-Realm ได้ถูกต้อง** เดิมขึ้น FAIL เพราะหา nro1 และ nro2 เสมอ
+    เมื่อ `ROLE=sub` จะตรวจเครื่องของ realm หลักแทน รายการใหม่คือ `conf.parent` `conf.secret.parent` และ `parent.reachable`
+    ส่วนรายการของ NRO ขึ้น SKIP · ผลตรวจของ `ROLE=main` ไม่เปลี่ยน
 
 ---
 

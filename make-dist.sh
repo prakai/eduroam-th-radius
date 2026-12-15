@@ -20,8 +20,9 @@ cd "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 # เลขรุ่นคือวันที่ออกชุดคอนฟิก ใช้เป็นทั้งชื่อไฟล์และชื่อ tag ของ release
 PREFIX=$(awk -F= '/^TEMPLATE_VERSION=/{print $2}' template/VERSION | tr -d ' ')
 
-rm -rf dist
+# ลบเฉพาะไฟล์ ไม่ลบโฟลเดอร์ เพราะ Google Drive จะล็อกชื่อโฟลเดอร์ที่เพิ่งลบ
 mkdir -p dist
+rm -f dist/*.tar.gz dist/SHA256SUMS
 
 # ชุดคอนฟิก -- ไม่เก็บไฟล์ที่ตัวสร้างสร้างขึ้น และไม่เก็บความลับ
 tar czf "dist/${PREFIX}-freeradius-3-debian-eduroam.tar.gz" \

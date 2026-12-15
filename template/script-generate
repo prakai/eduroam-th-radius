@@ -13,6 +13,11 @@ How it works
     same, and after changing a value in site.conf a new run propagates
     that change everywhere.
 
+    It also enables the eduroam sites and modules, removes the links to the
+    two sites of the freeradius package that they replace, and creates the
+    certificates when there are none yet. Certificates that exist are never
+    replaced.
+
     The sources are the files ending in -main or -sub and the files under
     the template-pristine directory. **Do not edit the sources.** Upgrading
     to a newer template overwrites them, but never overwrites site.conf.
@@ -48,6 +53,16 @@ What the words in the output mean
     skip    does not apply to the values you chose
     edit    changed by hand after it was generated, so it was left alone.
             The lines that differ from site.conf are listed before it stops
+    link    a site or module was enabled
+    unlink  a site of the freeradius package was disabled
+    cert    the certificates were created
+
+How each step ends
+    SUCCESS       the step did its work, or its check passed
+    UNCHANGED     everything was already right, nothing was touched
+    WOULD CHANGE  with --dry-run, where SUCCESS would be without it
+    FAILED        the script stopped in this step, the reason is shown
+    NOT RUN       not reached, because an earlier step failed
 """
 
 import difflib
@@ -57,7 +72,7 @@ import itertools
 import os
 import re
 import shutil
-import secrets
+import subprocess
 import sys
 import time
 
@@ -239,9 +254,9 @@ def read_site_conf(path):
     """Read site.conf as KEY=value, dropping comments and quotes."""
     values = {}
     if not os.path.exists(path):
-        print("%s not found" % path)
-        print("Copy the example first:  cp site.conf.example site.conf")
-        sys.exit(1)
+        fail("%s not found. Copy the example first:  "
+             "cp site.conf.example site.conf" % path)
+        stop("There is nothing to generate from. No file was written.")
     mode = os.stat(path).st_mode & 0o077
     if mode:
         warn("site.conf holds secrets but its permissions are too wide. "
@@ -271,6 +286,14 @@ def esc_dots(realm):
 def dash(realm):
     """Realm in short-name form, with dots turned into dashes."""
     return realm.replace(".", "-")
+
+
+def example_cert_values(v):
+    return [key for key, sample in (("ORG_NAME", "XX University"),
+                                    ("CA_CN", "UXX"),
+                                    ("SERVER_CN", "UXX"),
+                                    ("ORG_EMAIL", "uxx.ac.th"))
+            if sample in v.get(key, "")]
 
 
 def validate(v):
@@ -319,6 +342,12 @@ def validate(v):
             if not same:
                 fail("PARENT_IP must be an address of the family in ADDRESS_FAMILY")
 
+    if v.get("CREATE_CERTS", "yes") not in ("yes", "no"):
+        fail("CREATE_CERTS must be yes or no")
+    if v.get("STATUS_SECRET") == PLACEHOLDER_STATUS:
+        fail("STATUS_SECRET is still the example value. Choose your own, or "
+             "leave it empty to keep the status server off")
+
     backend = v.get("BACKEND", "")
     if backend not in ("files", "ldap", "sql", "nps"):
         fail("BACKEND must be files, ldap, sql or nps")
@@ -354,14 +383,9 @@ def validate(v):
 
     # Example values left unchanged would put another site's name on the
     # certificate your users see.
-    for key, sample in (("ORG_NAME", "XX University"),
-                        ("CA_CN", "UXX"),
-                        ("SERVER_CN", "UXX"),
-                        ("ORG_EMAIL", "uxx.ac.th")):
-        val = v.get(key, "")
-        if val and sample in val:
-            warn("%s is still the example value (%s). It would appear in the "
-                 "certificate your users see." % (key, val))
+    for key in example_cert_values(v):
+        warn("%s is still the example value (%s). It would appear in the "
+             "certificate your users see." % (key, v[key]))
 
     scn = v.get("SERVER_CN", "")
     if scn and not re.match(r"^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$", scn):
@@ -678,15 +702,45 @@ def set_sql_user_name(path, with_realm, dry_run):
                       dry_run)
 
 
-def enable_sql_module(dry_run):
-    """Link sql-eduroam under mods-enabled. This loads the module only. Looking
-    up accounts in the database is a separate call in eduroam-inner-tunnel."""
-    link = os.path.join("mods-enabled", "sql-eduroam")
+def enable(kind, name, dry_run):
+    """Link <kind>-available/<name> under <kind>-enabled, kind being sites or
+    mods. The link is relative, as those of the package are."""
+    link = os.path.join(kind + "-enabled", name)
+    source = os.path.join(kind + "-available", name)
     if os.path.lexists(link):
-        return "same"
+        if os.path.realpath(link) == os.path.realpath(source):
+            return "same"
+        warn("%s is not a link to %s, so freeradius does not read the generated "
+             "file. Remove it and run ./script-generate again" % (link, source))
+        return "keep"
     if not dry_run:
-        os.symlink("../mods-available/sql-eduroam", link)
-    return "write"
+        os.symlink("../%s-available/%s" % (kind, name), link)
+    return "link"
+
+
+def disable_package_site(name, dry_run):
+    """Remove the link to a site of the freeradius package. Anything else of
+    that name was put there by the site, so it is only reported."""
+    link = os.path.join("sites-enabled", name)
+    if not os.path.lexists(link):
+        return None
+    if not os.path.islink(link) or os.path.realpath(link) != \
+            os.path.realpath(os.path.join("sites-available", name)):
+        warn("%s is not the link made by the freeradius package, so it was left "
+             "alone. It can take the requests meant for eduroam. Remove it if "
+             "it is not yours:  rm %s" % (link, link))
+        return "keep"
+    if not dry_run:
+        os.unlink(link)
+    return "unlink"
+
+
+def tunnel_calls(module):
+    path = os.path.join("sites-available", "eduroam-inner-tunnel")
+    if not os.path.exists(path):
+        return False
+    with open(path, encoding="utf-8") as fh:
+        return bool(re.search(r"^[ \t]*%s\b" % module, fh.read(), re.M))
 
 
 # ---------------------------------------------------------- certificate files
@@ -810,6 +864,69 @@ def patch_server_san(path, name, dry_run):
     return "write"
 
 
+def create_certs(v, dry_run):
+    """Run certs/bootstrap once. Return (state, reason).
+
+    Never when a certificate or a CA is there already: every device of the
+    realm trusts that CA, and a new one would cut all of them off.
+    """
+    def there(name):
+        return os.path.lexists(os.path.join("certs", name))
+
+    if there("server.pem"):
+        return "keep", "already there, never replaced"
+    if v.get("CREATE_CERTS", "yes") == "no":
+        return "skip", "CREATE_CERTS is no"
+    if there("ca.pem") or there("ca.key"):
+        warn("certs has a CA but no server.pem. The certificates were not "
+             "created, because that could replace the CA. Copy the complete "
+             "certs directory again, or if no device uses this CA yet, remove "
+             "certs/ca.pem and certs/ca.key and run ./script-generate again")
+        return "skip", "a CA is there already"
+    examples = example_cert_values(v)
+    if examples:
+        warn("The certificates were not created, because they would carry example "
+             "values and are never replaced afterwards. Fill in %s in site.conf "
+             "and run ./script-generate again" % ", ".join(examples))
+        return "skip", "example values in site.conf"
+    if not shutil.which("make"):
+        warn("make is not installed, so the certificates were not created. "
+             "Run  apt install make  and then ./script-generate again")
+        return "skip", "make is not installed"
+    if dry_run:
+        return "cert", "would be created"
+
+    before = set(os.listdir("certs"))
+    p = subprocess.run(["bash", "bootstrap"], cwd="certs", text=True,
+                       errors="replace", stdin=subprocess.DEVNULL,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if p.returncode == 0 and there("server.pem"):
+        return "cert", "created"
+    # What a failed run leaves behind was made a moment ago and is used by
+    # nobody. Remove it, or the next run would find a CA and refuse.
+    for name in set(os.listdir("certs")) - before:
+        os.unlink(os.path.join("certs", name))
+    out = p.stdout          # make prints its commands, passwords included
+    for key in ("CA_KEY_PASSWORD", "SERVER_KEY_PASSWORD"):
+        out = out.replace(v[key], "<hidden>")
+    lines = [l for l in out.split("\n")
+             if l.strip() and not re.match(r"^[.+*]+$", l)]     # openssl progress
+    fail("certs/bootstrap did not create the certificates. Its last lines:\n"
+         + "\n".join("             " + l for l in lines[-8:]))
+    return None, ""
+
+
+def show_cert():
+    p = subprocess.run(["openssl", "x509", "-in", "certs/server.pem", "-noout",
+                        "-subject", "-nameopt", "multiline,utf8,-esc_msb",
+                        "-ext", "subjectAltName"],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                       text=True, errors="replace")
+    for label, pat in (("name", r"commonName\s*=\s*(.+)"), ("DNS", r"DNS:(.+)")):
+        m = re.search(pat, p.stdout)
+        say("              %-5s %s" % (label, m.group(1).strip() if m else "(none)"))
+
+
 # ------------------------------------------------------------------ output
 
 def say(text=""):
@@ -818,21 +935,68 @@ def say(text=""):
         print(text)
 
 
-def step(n, title):
-    say("\n[%d/6] %s" % (n, title))
+STEPS = ("Reading site.conf",
+         "Checking your values",
+         "Looking for edits made by hand",
+         "Writing configuration files",
+         "Enabling sites and modules",
+         "Creating certificates",
+         "Finished")
+CHANGES = (("write", "written"), ("link", "linked"), ("unlink", "unlinked"),
+           ("cert", "created"))
+finished = []       # (status, detail) of each step that has ended
+tally = {}          # how many rows of each state the current step has shown
+warned = 0          # how many warnings there were when the step began
+
+
+def step():
+    global warned
+    tally.clear()
+    warned = len(warnings)
+    say("\n[%d/%d] %s" % (len(finished) + 1, len(STEPS), STEPS[len(finished)]))
 
 
 def row(state, name, why=""):
-    say(("      %-5s  %-38s %s" % (state, name, why)).rstrip())
+    tally[state] = tally.get(state, 0) + 1
+    say(("      %-6s  %-38s %s" % (state, name, why)).rstrip())
 
 
-def stop(message):
-    """Print what was collected and exit. Shown with --quiet as well."""
+def end_step(status, detail=""):
+    n = len(warnings) - warned
+    if n:
+        detail += "%s%d warning%s" % (", " if detail else "", n, "s" if n > 1 else "")
+    finished.append((status, detail))
+    say(("      => %-12s  %s" % (status, detail)).rstrip())
+
+
+def end_changes(dry_run):
+    """End a step that writes: the status follows from the rows it showed."""
+    detail = ", ".join("%d %s" % (tally[state], word)
+                       for state, word in CHANGES if tally.get(state))
+    end_step("UNCHANGED" if not detail else
+             "WOULD CHANGE" if dry_run else "SUCCESS", detail)
+
+
+def show_summary():
+    """Every step with its status. With --quiet only the one that failed."""
+    ends = finished + [("NOT RUN", "")] * (len(STEPS) - len(finished))
+    say("\nSummary")
+    for n, (title, (status, detail)) in enumerate(zip(STEPS, ends), 1):
+        if not quiet or status == "FAILED":
+            print(("  [%d/%d] %-30s  %-12s %s"
+                   % (n, len(STEPS), title, status, detail)).rstrip())
+
+
+def stop(message, reason=""):
+    """End the current step as failed, print what was collected and exit.
+    Shown with --quiet as well."""
+    end_step("FAILED", reason)
     print("\n%s\n" % message)
     for e in errors:
         print("  ERROR    %s" % e)
     for w in warnings:
         print("  WARNING  %s" % w)
+    show_summary()
     sys.exit(1)
 
 
@@ -877,7 +1041,7 @@ def show_checked(v):
         else:
             row("skip", keys, "not needed, " + why)
     for w in warnings:
-        say("      warn   %s" % w)
+        say("      warn    %s" % w)
 
 
 def describe(dst, v):
@@ -887,10 +1051,10 @@ def describe(dst, v):
     nps = ", and the NPS" if backend == "nps" else ""
     unused = "not in use, BACKEND is %s" % backend
     return {
-        "proxy-eduroam.conf": ("realm and NRO servers with their secret"
+        "proxy-eduroam.conf": ("realm, NRO servers"
                                if role == "main" else
                                "realm and main realm server with its secret") + nps,
-        "clients-eduroam.conf": "NRO servers with their secret"
+        "clients-eduroam.conf": "NRO secret"
         if role == "main" else "main realm server with its secret",
         "eduroam": "realm tests, listen on %s, Operator-Name" % v["ADDRESS_FAMILY"],
         "eduroam-realm-checks.conf": "refuse malformed and unsuitable realms",
@@ -934,7 +1098,7 @@ def show_edits(current, wanted, offset, limit):
 # Files that belong to the site. Created when missing, then never written
 # again, not even with --force.
 SITE_FILES = [
-    ("proxy-local.conf", "servers of your sub-realms"),
+    ("proxy-local.conf", "your sub-realms"),
     ("clients-local.conf", "your own network devices"),
     (os.path.join("mods-config", "files-eduroam", "authorize"),
      "accounts in a file"),
@@ -959,20 +1123,19 @@ def create_site_file(dst, v, dry_run):
     return "write"
 
 
-def next_steps(v):
+def next_steps(v, cert_state):
     """Commands still to be run, in order. Leaves out what is already done."""
     backend = v["BACKEND"]
     access_log = v.get("ACCESS_LOG", "none") == "mysql"
     todo = []
-    if backend == "sql" or access_log:
-        todo.append("apt-get install freeradius-mysql     (if not installed yet)")
+    for used, package in ((backend == "sql" or access_log, "freeradius-mysql"),
+                          (backend == "ldap", "freeradius-ldap")):
+        if used:
+            todo.append("apt install %s -y     if it is not installed yet.\n"
+                        "freeradius does not start without it" % package)
     if access_log:
         todo.append("Create the eduroam_access table if it does not exist, and set\n"
                     "ACCESS_LOG=mysql on every server of this realm")
-    if backend == "ldap" or (backend == "sql" and not access_log):
-        name = "%s-eduroam" % backend
-        if not os.path.lexists(os.path.join("mods-enabled", name)):
-            todo.append("(cd mods-enabled && ln -s ../mods-available/%s)" % name)
     if backend == "ldap":
         if not os.path.exists(os.path.join("certs", "ldap-ca.pem")):
             todo.append("Put the CA certificate of the LDAP server at certs/ldap-ca.pem")
@@ -982,9 +1145,10 @@ def next_steps(v):
     elif backend == "files":
         todo.append("Set a test user in mods-config/files-eduroam/authorize, and\n"
                     "remove it before going into service")
-    if not os.path.exists(os.path.join("certs", "server.pem")):
-        todo.append("Create the certificates in certs. With more than one server,\n"
-                    "create them once and copy the whole certs directory with tar")
+    if cert_state == "skip":
+        todo.append("Copy the whole certs directory from the first server with tar"
+                    if v.get("CREATE_CERTS") == "no" else
+                    "Create the certificates, see the warnings above")
     todo.append("./script-fix-permissions")
     todo.append("freeradius -XC     must end with  Configuration appears to be OK")
     return todo
@@ -1016,38 +1180,27 @@ def main():
     if dry_run:
         say("--dry-run: nothing is written, the list shows what would happen")
 
-    step(1, "Reading site.conf")
+    step()
     v = read_site_conf("site.conf")
     show_settings(v)
+    end_step("SUCCESS")
 
-    step(2, "Checking the values you filled in")
+    step()
     validate(v)
     if errors:
-        stop("site.conf has errors. No file was written.")
+        stop("site.conf has errors. No file was written.",
+             "%d to correct" % len(errors))
     show_checked(v)
+    end_step("SUCCESS")
     shown = len(warnings)       # already on screen, unless --quiet
 
     role = v.get("ROLE", "main")
     family = v["ADDRESS_FAMILY"]
     suffix = "main" if role == "main" else "sub"
 
-    # Keep the existing status server secret when run again
+    # Empty means no status server: its file is then neither written nor
+    # enabled, so the public example secret never goes into service.
     status_secret = v.get("STATUS_SECRET", "")
-    if not status_secret:
-        live = os.path.join("sites-available", "eduroam-status")
-        found = ""
-        if os.path.exists(live):
-            with open(live, encoding="utf-8") as fh:
-                m = re.search(r"^\s*secret\s*=\s*(\S+)", fh.read(), re.M)
-                if m and m.group(1) != PLACEHOLDER_STATUS:
-                    found = m.group(1)
-        if found:
-            status_secret = found
-        else:
-            status_secret = secrets.token_hex(16)
-            notes.append("A new random status server secret was generated. "
-                         "To keep it across template upgrades, copy it into "
-                         "the STATUS_SECRET field of site.conf.")
 
     jobs = [
         ("proxy-eduroam-%s.conf" % suffix, "proxy-eduroam.conf"),
@@ -1058,19 +1211,21 @@ def main():
          "eduroam-realm-checks.conf"),
         (os.path.join("template-pristine", "mods-available", "eap-eduroam"),
          os.path.join("mods-available", "eap-eduroam")),
-        (os.path.join("template-pristine", "sites-available", "eduroam-status"),
-         os.path.join("sites-available", "eduroam-status")),
         (os.path.join("template-pristine", "mods-available", "ldap-eduroam"),
          os.path.join("mods-available", "ldap-eduroam")),
         (os.path.join("template-pristine", "mods-available", "sql-eduroam"),
          os.path.join("mods-available", "sql-eduroam")),
         (None, "eduroam-access.conf"),      # built by access_conf()
     ]
+    if status_secret:
+        jobs.append((os.path.join("template-pristine", "sites-available",
+                                  "eduroam-status"),
+                     os.path.join("sites-available", "eduroam-status")))
     access_log = v.get("ACCESS_LOG", "none") == "mysql"
 
     # Decide first, write afterwards: step 3 reports on every file before
     # step 4 changes any of them.
-    step(3, "Checking whether a generated file was edited by hand")
+    step()
     results = []                # (dst, text to write, or None when unchanged)
     hand_edited = []
 
@@ -1142,14 +1297,9 @@ def main():
     for dst, _, _, _ in hand_edited:
         row("edit", dst, "changed by hand, left alone")
     row("ok", "%d files" % len(results), "safe to write")
+    end_step("SUCCESS", "%d edited by hand" % len(hand_edited) if hand_edited else "")
 
-    step(4, "Writing configuration files")
-    count = {}
-
-    def done(state, name, why=""):
-        count[state] = count.get(state, 0) + 1
-        row(state, name, why)
-
+    step()
     for dst, text in results:
         if text is not None and not dry_run:
             if os.path.exists(dst):
@@ -1157,19 +1307,21 @@ def main():
             os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
             with open(dst, "w", encoding="utf-8") as fh:
                 fh.write(text)
-        done("same" if text is None else "write", dst, describe(dst, v))
+        row("same" if text is None else "write", dst, describe(dst, v))
 
-    done(set_radiusd_includes("radiusd.conf", dry_run), "radiusd.conf",
-         "two $INCLUDE lines for eduroam")
+    if not status_secret:
+        row("skip", os.path.join("sites-available", "eduroam-status"),
+            "no STATUS_SECRET")
+    row(set_radiusd_includes("radiusd.conf", dry_run), "radiusd.conf",
+        "two $INCLUDE lines")
 
     for dst, why in SITE_FILES:
         state = create_site_file(dst, v, dry_run)
-        done(state, dst, why + (", yours, never overwritten"
-                                if state == "keep" else ""))
+        row(state, dst, why + (", yours, never overwritten"
+                               if state == "keep" else ""))
 
     queries = os.path.join("mods-config", "sql", "main", "mysql",
                            "queries-eduroam.conf")
-    link = os.path.join("mods-enabled", "sql-eduroam")
 
     # Accounts in the database. Before the stop below, because these files are
     # not affected by a hand edit elsewhere.
@@ -1177,18 +1329,19 @@ def main():
     backend = v["BACKEND"]
     state = set_account_lookup(tunnel, backend, dry_run)
     if state:
-        done(state, tunnel, "look up accounts with %s-eduroam" % backend
-             if backend in ("sql", "ldap") else "account lookup for BACKEND=%s" % backend)
+        row(state, tunnel, "look up accounts with %s-eduroam" % backend
+            if backend in ("sql", "ldap") else "account lookup for BACKEND=%s" % backend)
     if backend == "sql" and "SQL_USER_WITH_REALM" in v:
         state = set_sql_user_name(queries, v["SQL_USER_WITH_REALM"], dry_run)
         if state:
-            done(state, os.path.basename(queries),
-                 "account names %s the realm" % (
-                     "with" if v["SQL_USER_WITH_REALM"] == "yes" else "without"))
+            row(state, os.path.basename(queries),
+                "account names %s the realm" % (
+                    "with" if v["SQL_USER_WITH_REALM"] == "yes" else "without"))
     if errors:
         stop("The change to BACKEND=%s is not complete." % backend)
 
     if hand_edited:
+        end_step("FAILED", "%d left alone, edited by hand" % len(hand_edited))
         print("\nStopped before step 5. These files were changed by hand, so they")
         print("were left alone and may not match site.conf:\n")
         for f, current, wanted, offset in hand_edited:
@@ -1199,6 +1352,7 @@ def main():
         print("./script-generate --force")
         for w in warnings[0 if quiet else shown:]:
             print("\n  WARNING  %s" % w)
+        show_summary()
         sys.exit(1)
 
     # Access log to the database
@@ -1206,21 +1360,52 @@ def main():
         state = patch_access_query(queries, dry_run)
         if errors:
             stop("The change to ACCESS_LOG=mysql is not complete.")
-        done(state, os.path.basename(queries), "the query that records one row per login")
-        done(enable_sql_module(dry_run), link, "load the database module")
-    for name in ("sql", "ldap"):
-        if name == backend or (name == "sql" and access_log):
-            continue
-        link = os.path.join("mods-enabled", name + "-eduroam")
-        called = False
-        if os.path.exists(tunnel):
-            with open(tunnel, encoding="utf-8") as fh:
-                called = re.search(r"^[ \t]*%s-eduroam\b" % name, fh.read(), re.M)
-        if os.path.lexists(link) and not called:
+        row(state, os.path.basename(queries), "the query that records one row per login")
+    end_changes(dry_run)
+
+    step()
+    for name in ("default", "inner-tunnel"):
+        state = disable_package_site(name, dry_run)
+        if state:
+            row(state, "sites-enabled/" + name, "replaced by eduroam"
+                if state == "unlink" else "not the link of the package")
+    status_link = os.path.join("sites-enabled", "eduroam-status")
+    for kind, name, used, why in (
+            ("sites", "eduroam", True, "main site"),
+            ("sites", "eduroam-inner-tunnel", True, "user inside EAP"),
+            ("sites", "eduroam-status", bool(status_secret), "status server"),
+            ("mods", "eap-eduroam", True, "EAP, certificate"),
+            # Enabled whenever eduroam-inner-tunnel calls it, which it does for
+            # every BACKEND as shipped: freeradius refuses to start otherwise
+            ("mods", "files-eduroam",
+             backend == "files" or tunnel_calls("files-eduroam"),
+             "accounts in a file"),
+            ("mods", "ldap-eduroam", backend == "ldap", "accounts in LDAP"),
+            ("mods", "sql-eduroam", backend == "sql" or access_log,
+             "database, for accounts" if backend == "sql" and not access_log else
+             "database, for the access log" if backend != "sql" else
+             "database, for accounts and the access log")):
+        link = os.path.join(kind + "-enabled", name)
+        if used:
+            row(enable(kind, name, dry_run), link, why)
+        elif link == status_link:
+            row("skip", link, "no STATUS_SECRET")
+            if os.path.lexists(link):
+                # Unpacking a new template puts the example secret back
+                with open(os.path.join("sites-available", "eduroam-status"),
+                          encoding="utf-8") as fh:
+                    example = PLACEHOLDER_STATUS in fh.read()
+                warn("%s is enabled but STATUS_SECRET is empty, so it keeps %s. "
+                     "Set STATUS_SECRET to keep using it, or turn it off:  rm %s"
+                     % (link, "the public example secret" if example else
+                        "the secret it has", link))
+        elif os.path.lexists(link) and not tunnel_calls(name):
             warn("%s is enabled but nothing in site.conf uses it. Remove the link "
                  "if it is no longer needed:  rm %s" % (link, link))
+    end_changes(dry_run)
 
-    step(5, "Writing certificate settings")
+    step()
+    cert_state = None
     certs = "certs"
     if os.path.isdir(certs):
         server_name = v.get("SERVER_CN") or "radius." + v["REALM"]
@@ -1238,21 +1423,34 @@ def main():
                                 v["SERVER_KEY_PASSWORD"], v.get("ORG_EMAIL", ""),
                                 dry_run),
                  "certs/client.cnf", "test client certificate")):
-            done(state or "skip", name, why)
-        if os.path.exists(os.path.join(certs, "server.pem")):
+            row(state or "skip", name, why)
+        new_values = "write" in tally
+        cert_state, why = create_certs(v, dry_run)
+        if errors:
+            stop("The certificates are not ready. The configuration files are "
+                 "complete.", "certs/bootstrap stopped")
+        row(cert_state, "certs/server.pem", why)
+        if cert_state == "keep" or (cert_state == "cert" and not dry_run):
+            show_cert()
+        if cert_state == "keep" and new_values:
             notes.append("The certificates in certs already exist. Changing a "
                          "value in site.conf does not change them. If they must "
                          "carry the new values, create them again yourself.")
     else:
         warn("certs directory not found, certificate values not set")
 
-    step(6, "Finished")
-    written = count.get("write", 0)
-    say("      %d %s, %d left as they were"
-        % (written, "would be written" if dry_run else "written",
-           sum(count.values()) - written))
-    if written and not dry_run:
+    end_changes(dry_run)
+
+    step()
+    changed = any(status == "SUCCESS" for status, _ in finished[3:])
+    if dry_run:
+        say("      nothing was written, run again without --dry-run")
+    elif changed:
         say("      copies of replaced files: /root/freeradius-template-backup")
+    else:
+        say("      everything already matches site.conf")
+    end_step("SUCCESS")
+    show_summary()
 
     late = warnings[0 if quiet else shown:]
     if late:
@@ -1265,7 +1463,7 @@ def main():
             say("  - %s" % n)
 
     say("\nNext steps")
-    for n, text in enumerate(next_steps(v), 1):
+    for n, text in enumerate(next_steps(v, cert_state), 1):
         say("  %d. %s" % (n, text.replace("\n", "\n     ")))
 
 

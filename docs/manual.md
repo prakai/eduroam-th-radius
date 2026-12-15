@@ -173,7 +173,7 @@ apt install eapoltest -y
 
 cd /etc/freeradius/3.0
 
-VER=2026-12-15b
+VER=2026-12-15c
 wget https://github.com/prakai/eduroam-th-radius/releases/download/$VER/$VER-freeradius-test-tool.tar.gz
 
 tar vxfz $VER-freeradius-test-tool.tar.gz
@@ -188,15 +188,15 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 ```
 cd /etc/freeradius/3.0
 
-VER=2026-12-15b
+VER=2026-12-15c
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
 
 sha256sum -c SHA256SUMS
 --------
-2026-12-15b-freeradius-3-debian-eduroam.tar.gz: OK
-2026-12-15b-freeradius-test-tool.tar.gz: OK
+2026-12-15c-freeradius-3-debian-eduroam.tar.gz: OK
+2026-12-15c-freeradius-test-tool.tar.gz: OK
 ```
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่
@@ -239,21 +239,11 @@ tar vxfz $VER-freeradius-3-debian-eduroam.tar.gz
    - `mods-available/sql-eduroam`
    - `mods-config/sql/main/mysql/queries-eduroam.conf`
 
-### 2.7 กรอกค่าของสถาบันด้วยไฟล์เดียว
+### 2.7 เตรียมไฟล์ site.conf
 
-ชุดคอนฟิกนี้มีไฟล์ที่ต้องใส่ค่าของสถาบันอยู่หลายไฟล์ และค่าเดียวกันต้องใส่ซ้ำในหลายไฟล์ เช่น ชื่อ realm ของสถาบัน หรือ shared secret ที่ใช้กับ eduroam-TH ถ้ากรอกด้วยมือทีละไฟล์ ความผิดพลาดที่พบบ่อยที่สุดคือกรอกไม่ครบทุกไฟล์ หรือกรอกครบแต่ค่าไม่ตรงกัน
+ชุดคอนฟิกนี้มีไฟล์ที่ต้องใส่ค่าของสถาบันอยู่หลายไฟล์ และค่าเดียวกันต้องใส่ซ้ำในหลายไฟล์ เช่น ชื่อ realm ของสถาบัน หรือ shared secret ที่ใช้กับ eduroam-TH ถ้ากรอกด้วยมือทีละไฟล์ ความผิดพลาดที่พบบ่อยที่สุดคือกรอกไม่ครบทุกไฟล์ หรือกรอกครบแต่ค่าไม่ตรงกัน และความผิดพลาดแบบนี้ตรวจยาก เพราะ freeradius -XC จะยังบอกว่าคอนฟิกถูกต้อง มันตรวจได้แค่รูปแบบการเขียน ไม่ได้ตรวจว่าค่าตรงกันหรือไม่ ปัญหาจึงไปปรากฏตอนมีผู้ใช้งานจริง
 
-ความผิดพลาดแบบนี้ตรวจยาก เพราะคำสั่งตรวจคอนฟิก freeradius -XC จะยังบอกว่าคอนฟิกถูกต้อง มันตรวจได้แค่รูปแบบการเขียน ไม่ได้ตรวจว่าค่าที่กรอกตรงกันหรือไม่ ปัญหาจึงไปปรากฏตอนมีผู้ใช้งานจริง และมักเป็นอาการที่หาสาเหตุได้ยาก
-
-ชุดคอนฟิกนี้จึงมีไฟล์ site.conf ไว้ให้กรอกค่าของสถาบันที่เดียว แล้วใช้สคริปต์ script-generate นำค่าที่กรอกไว้ไปเติมให้ครบทุกไฟล์ที่ต้องใช้ ได้แก่
-
-- radiusd.conf สำหรับให้ freeradius อ่านไฟล์ของ eduroam (เพิ่มเฉพาะสองบรรทัด)
-- proxy-eduroam.conf และ clients-eduroam.conf สำหรับการเชื่อมต่อกับ eduroam-TH
-- sites-available/eduroam และ sites-available/eduroam-status สำหรับการให้บริการ
-- eduroam-realm-checks.conf สำหรับการคัดกรองบัญชีผู้ใช้
-- mods-available/eap-eduroam, ldap-eduroam และ sql-eduroam สำหรับการตรวจสอบบัญชีผู้ใช้
-- eduroam-access.conf สำหรับการเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล (ไม่บังคับ ดูหัวข้อ 8.2)
-- certs/ca.cnf, server.cnf, client.cnf และ xpextensions สำหรับข้อมูลที่จะปรากฏในใบรับรอง
+ชุดคอนฟิกนี้จึงมีไฟล์ site.conf ไว้ให้กรอกค่าของสถาบันที่เดียว แล้วให้สคริปต์นำค่าไปเติมให้ครบทุกไฟล์ในหัวข้อถัดไป หัวข้อนี้ทำเพียงอย่างเดียวคือสร้างไฟล์ขึ้นมาแล้วกรอกค่า **ยังไม่ต้องรันสคริปต์**
 
 ```
 cd /etc/freeradius/3.0
@@ -261,67 +251,53 @@ cd /etc/freeradius/3.0
 cp site.conf.example site.conf
 chmod 600 site.conf
 nano site.conf
-
-./script-generate
 ```
 
-ค่าที่ต้องกรอกใน site.conf มีแปดหมวด คือบทบาทของเครื่อง, realm ของสถาบัน, ตระกูลที่อยู่ไอพี, shared secret ที่ใช้กับ eduroam-TH, ข้อมูลใบรับรอง, รหัสของ status server, แหล่งข้อมูลบัญชีผู้ใช้ และการเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล ทุกช่องมีคำอธิบายกำกับไว้ในไฟล์แล้ว
+**กรอกเฉพาะส่วนที่จำเป็นพื้นฐานก่อน** ไม่ต้องกรอกให้ครบทุกช่องในรอบเดียว ช่องที่เหลือกรอกเพิ่มทีหลังแล้วรันสคริปต์ซ้ำได้เสมอ ทุกช่องมีคำอธิบายกำกับไว้ในไฟล์แล้ว
 
-ช่อง `NRO_SECRET` เว้นว่างไว้ก่อนได้ ตัวสร้างจะเตือนแต่ทำงานต่อจนเสร็จ ระหว่างนี้ทดสอบได้เฉพาะผู้ใช้ของสถาบันเอง แล้วจึงกรอกค่าจริงในหัวข้อ 4.1
+| หมวด | กรอกตอนนี้ไหม |
+|---|---|
+| บทบาทของเครื่อง `ROLE` | กรอก ใช้ค่า `main` สำหรับ realm หลักของสถาบัน |
+| realm ของสถาบัน `REALM` | กรอก เช่น `uxx.ac.th` ใช้ชื่อโดเมนของสถาบันที่จดทะเบียนกับ eduroam-TH ไว้ ไม่ใช่ชื่อเครื่อง |
+| หมายเลขไอพีที่ใช้ `ADDRESS_FAMILY` | กรอก `ipv4` หรือ `ipv6` อย่างใดอย่างหนึ่ง |
+| ข้อมูลใบรับรอง | กรอก เพราะต้องใช้ตอนสร้างใบรับรองในหัวข้อ 2.10 |
+| แหล่งข้อมูลบัญชีผู้ใช้ `BACKEND` | ตั้งต้นเป็น `files` อยู่แล้ว ถ้ารู้แล้วว่าจะใช้ LDAP MySQL หรือ NPS จะกรอกค่าของแหล่งนั้นไปพร้อมกันเลยก็ได้ หรือรอไปกรอกในบทที่ 5 ถึง 7 ก็ได้ |
+| shared secret ที่ใช้กับ eduroam-TH `NRO_SECRET` | ยังไม่ต้องกรอกตอนนี้ ไปกรอกตอนเชื่อมต่อกับ NRO ในหัวข้อ 4.1 เว้นว่างไว้สคริปต์จะขึ้นคำเตือนแต่ทำงานต่อจนเสร็จ ระหว่างนี้ทดสอบได้เฉพาะผู้ใช้ของสถาบันเอง |
+| รหัสของ status server `STATUS_SECRET` | ไม่ต้องกรอกก็ได้ ระบบให้บริการได้ตามปกติโดยไม่ต้องมีค่านี้ จะกรอกเมื่อต้องการดูสถิติตามหัวข้อ 9.7 |
+| การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล `ACCESS_LOG` | เว้นเป็น `none` ไว้ก่อน ดูหัวข้อ 8.2 เมื่อต้องการ |
 
-อยากดูก่อนว่าจะมีไฟล์ใดถูกแก้บ้าง สั่ง ./script-generate --dry-run จะแสดงรายการให้ดูโดยยังไม่แก้ไฟล์จริง
+**การเลือกใช้ IPv4 หรือ IPv6**
 
-**แก้ค่าแล้วรันซ้ำได้เสมอ** ถ้ากรอกผิดหรือต้องการเปลี่ยนค่าภายหลัง ให้แก้ที่ site.conf แล้วรันใหม่ ค่าใหม่จะไปถึงทุกไฟล์ครบเหมือนเดิม ไม่ต้องไล่แก้ทีละไฟล์และไม่ต้องกังวลว่าของเก่าจะค้าง ก่อนแก้ไฟล์ทุกครั้งสคริปต์จะสำรองของเดิมไว้ที่ /root/freeradius-template-backup/ ตามวันเวลาที่รัน
+สถาบันเลือกใช้อย่างใดอย่างหนึ่ง และต้องเลือกให้ตรงกันทั้งสามไฟล์คือ sites-available/eduroam, proxy-eduroam.conf และ clients-eduroam.conf ถ้าใช้ตัวสร้าง ให้ตั้ง ADDRESS_FAMILY ใน site.conf เป็น ipv4 หรือ ipv6 ที่เดียว แล้วทั้งสามไฟล์จะตรงกันเอง
 
-**ถ้าเคยแก้ไฟล์ด้วยมือไว้ สคริปต์จะไม่ลบของที่แก้ไว้** เมื่อพบว่าไฟล์ใดถูกแก้หลังจากที่สคริปต์เคยสร้างไว้ มันจะหยุดและแจ้งชื่อไฟล์กับบรรทัดที่ต่างให้ทราบ แทนที่จะเขียนทับ ให้ย้ายสิ่งที่แก้ไว้ไปอยู่ใน site.conf, clients-local.conf หรือ proxy-local.conf แล้วจึงรันใหม่
+ห้ามใส่ ipv4addr และ ipv6addr ไว้ในบล็อก listen เดียวกัน เพราะจะได้ผลเพียงแบบเดียว โดยไม่มีคำเตือนและ freeradius -XC ก็ยังผ่าน ทำให้ดูเหมือนเปิดทั้งคู่ทั้งที่ไม่ใช่ ถ้าจำเป็นต้องใช้ทั้งสองแบบจริง ให้แยกเป็นบล็อก listen สองชุด
 
-**สิ่งที่สคริปต์ไม่ได้ทำให้** คือการติดตั้งแพคเกจ การเปิดใช้ไซต์และโมดูลด้วย symlink (ยกเว้นโมดูล sql-eduroam เมื่อเปิดการเก็บบันทึกตามหัวข้อ 8.2) และการสร้างใบรับรอง สามอย่างนี้ต้องทำตามคู่มือในหัวข้อถัดไป ส่วนการสลับแหล่งบัญชีผู้ใช้ระหว่างไฟล์ LDAP, MySQL และ Microsoft NPS สคริปต์ปรับไฟล์คุณสมบัติให้ตามค่า BACKEND และสลับกลับได้ด้วยวิธีเดียวกัน
+**รหัสของ status server**
 
-ไฟล์ site.conf เก็บ shared secret รหัสผ่านกุญแจ และรหัสผ่านฐานข้อมูล จึงต้องตั้งสิทธิ์เป็น 600 และห้ามนำขึ้น git, Google Drive หรือที่เก็บร่วม
+ค่านี้ไม่เกี่ยวกับการให้บริการ eduroam **ระบบยืนยันตัวตนและโรมมิ่งทำงานได้ตามปกติโดยไม่ต้องมีค่านี้** ใช้เฉพาะเมื่อต้องการสอบถามสถิติการทำงานของเครื่องตัวเองตามหัวข้อ 9.7 ซึ่งรับคำขอเฉพาะที่ 127.0.0.1 เท่านั้น
+
+ถ้ายังไม่ต้องการดูสถิติ เว้นว่างไว้ได้ แล้วค่อยกรอกภายหลังเมื่อต้องการ สร้างค่าได้ด้วย `openssl rand -hex 16` แต่ละเครื่องใช้ค่าต่างกันได้ ไม่ต้องสำเนาข้ามเครื่อง
+
+**ไฟล์นี้มีความลับอยู่ข้างใน** site.conf เก็บ shared secret รหัสผ่านกุญแจ และรหัสผ่านฐานข้อมูล จึงต้องตั้งสิทธิ์เป็น 600 และห้ามนำขึ้น git, Google Drive หรือที่เก็บร่วม
 
 site.conf เป็นไฟล์ของสถาบัน เมื่ออัปเกรดชุดคอนฟิกเป็นรุ่นใหม่ ไฟล์นี้จะไม่ถูกทับ จึงไม่ต้องกรอกค่าใหม่ทั้งหมดทุกครั้งที่อัปเกรด
 
-หากต้องการกรอกเองทุกไฟล์โดยไม่ใช้สคริปต์ ให้ข้ามหัวข้อ 2.8 แล้วสำเนาไฟล์ต้นแบบด้วยคำสั่งต่อไปนี้ เพิ่มบรรทัด `$INCLUDE` ใน `radiusd.conf` ตามตัวอย่างในหัวข้อ 2.9 และกรอกค่าตามหัวข้อ 3.8 และ 4.4 แต่ **ห้ามใช้สองวิธีสลับกันบนเครื่องเดียวกัน**
-
-```
-cp proxy-eduroam-main.conf  proxy-eduroam.conf
-cp clients-eduroam-main.conf  clients-eduroam.conf
-cp sites-available/eduroam-main  sites-available/eduroam
-
-cp -n template-pristine/proxy-local.conf  .
-cp -n template-pristine/clients-local.conf  .
-cp -n template-pristine/mods-config/files-eduroam/authorize  mods-config/files-eduroam/
-```
-
-ชุดสคริปต์ในไดเร็กทอรี่คอนฟิกเรียกใช้ได้โดยตรงโดยไม่ต้องนำหน้าด้วย python3 หรือ bash หากเครื่องใดเมานต์ /etc ด้วยตัวเลือก noexec จนเรียก ./script-generate ไม่ได้ ให้ใช้ python3 script-generate แทน ซึ่งทำงานได้เหมือนกัน
-
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
-
-**ตระกูลที่อยู่ไอพี IPv4 หรือ IPv6**
-
-
-สถาบันเลือกใช้ตระกูลที่อยู่อย่างใดอย่างหนึ่ง และต้องเลือกให้ตรงกันทั้งสามไฟล์คือ sites-available/eduroam, proxy-eduroam.conf และ clients-eduroam.conf ถ้าใช้ตัวสร้าง ให้ตั้ง ADDRESS_FAMILY ใน site.conf เป็น ipv4 หรือ ipv6 ที่เดียว แล้วทั้งสามไฟล์จะตรงกันเอง
-
-ห้ามใส่ ipv4addr และ ipv6addr ไว้ในบล็อก listen เดียวกัน เพราะจะได้ผลเพียงตระกูลเดียว โดยไม่มีคำเตือนและ freeradius -XC ก็ยังผ่าน ทำให้ดูเหมือนเปิดทั้งคู่ทั้งที่ไม่ใช่ ถ้าจำเป็นต้องใช้ทั้งสองตระกูลจริง ให้แยกเป็นบล็อก listen สองชุด
-
-ขณะจัดทำคู่มือฉบับนี้ IPv6 ของ nro2 ยังใช้งานไม่ได้ ถ้าเลือก ipv6 ให้ยืนยันสถานะกับผู้ดูแล eduroam-TH ก่อน
-
-> **หมายเหตุ** หัวข้อ 3.8 และ 4.4 พาเปิดไฟล์ที่ ./script-generate เติมค่าให้แล้ว ถ้าใช้ตัวสร้าง ให้เปิดเพื่อ **ตรวจสอบผลของตัวสร้าง** ว่าค่าที่เติมมาตรงกับของสถาบันจริง ไม่ต้องกรอกค่าที่ตัวสร้างเติมมาแล้วซ้ำอีก
->
-> ถ้าไม่ได้ใช้ตัวสร้าง สองหัวข้อนี้คือจุดที่ต้องกรอกค่าของสถาบันเองทีละไฟล์
->
-> สิ่งที่แก้ด้วยมือไว้จะไม่หายเมื่อรัน ./script-generate อีกครั้ง
-
-**ตั้งรหัสของ status server**
-
-
-ไม่ต้องทำอะไร เว้น STATUS_SECRET ใน site.conf ว่างไว้ ./script-generate จะสุ่มให้ครั้งแรกและคงค่าเดิมเมื่อรันซ้ำ รหัสนี้ใช้เฉพาะขอสถิติที่ 127.0.0.1 (หัวข้อ 9.7) แต่ละเครื่องจึงใช้ค่าต่างกันได้ ไม่ต้องสำเนาข้ามเครื่อง (ถ้ากรอกเองโดยไม่ใช้สคริปต์ ให้แทน CHANGE-ME-STATUS-SECRET ใน sites-available/eduroam-status ด้วยค่าจาก openssl rand -hex 16)
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 ### 2.8 สร้างไฟล์คุณสมบัติด้วย script-generate
+
 เมื่อกรอก `site.conf` เรียบร้อยแล้ว ให้ตัวสร้างนำค่าที่กรอกไปเติมในไฟล์คุณสมบัติให้ทั้งหมด ไม่ต้องไล่แก้ทีละไฟล์
+
+**ลองดูก่อนว่าจะเกิดอะไรขึ้น** ตัวเลือก `--dry-run` แสดงรายการไฟล์ที่จะถูกแก้พร้อมเหตุผล โดยยังไม่แตะไฟล์จริงแม้แต่ไฟล์เดียว แนะนำให้รันคำสั่งนี้ก่อนเสมอ โดยเฉพาะการรันครั้งแรกและการรันซ้ำหลังเปลี่ยนค่า
 
 ```
 cd /etc/freeradius/3.0
+./script-generate --dry-run
+```
+
+ดูรายการแล้วเห็นว่าถูกต้อง จึงรันจริง
+
+```
 ./script-generate
 ```
 
@@ -330,45 +306,69 @@ cd /etc/freeradius/3.0
 ```
 eduroam configuration generator <version>
 
-[1/6] Reading site.conf
+[1/7] Reading site.conf
       realm           uxx.ac.th, role main, ipv4
       accounts from   files
       access log      none
       certificate     XX University, server name radius.uxx.ac.th
+      => SUCCESS
 
-[2/6] Checking the values you filled in
-      ok     REALM, ADDRESS_FAMILY, BACKEND
-      ok     CA_KEY_PASSWORD, SERVER_KEY_PASSWORD   set
-      warn   NRO_SECRET                empty
-      skip   PARENT_*                  not needed, role is main
-      skip   LDAP_*                    not needed, BACKEND is files
+[2/7] Checking your values
+      ok      REALM, ADDRESS_FAMILY, BACKEND
+      ok      CA_KEY_PASSWORD, SERVER_KEY_PASSWORD   set
+      warn    NRO_SECRET                             empty
       ...
+      => SUCCESS       2 warnings
 
-[3/6] Checking whether a generated file was edited by hand
-      ok     9 files                   safe to write
+[3/7] Looking for edits made by hand
+      ok      8 files                                safe to write
+      => SUCCESS
 
-[4/6] Writing configuration files
-      write  proxy-eduroam.conf        realm and NRO servers
-      write  clients-eduroam.conf      NRO servers with their secret
-      write  sites-available/eduroam   realm tests, listen on ipv4
-      write  radiusd.conf              two $INCLUDE lines for eduroam
-      write  proxy-local.conf          servers of your sub-realms
+[4/7] Writing configuration files
+      write   proxy-eduroam.conf                     realm, NRO servers
+      write   clients-eduroam.conf                   NRO secret
       ...
-
-[5/6] Writing certificate settings
-      write  certs/server.cnf          common name radius.uxx.ac.th
+      write   radiusd.conf                           two $INCLUDE lines
+      write   proxy-local.conf                       your sub-realms
       ...
+      => SUCCESS       12 written
 
-[6/6] Finished
-      17 written, 1 left as they were
+[5/7] Enabling sites and modules
+      unlink  sites-enabled/default                  replaced by eduroam
+      unlink  sites-enabled/inner-tunnel             replaced by eduroam
+      link    sites-enabled/eduroam                  main site
+      link    sites-enabled/eduroam-inner-tunnel     user inside EAP
+      skip    sites-enabled/eduroam-status           no STATUS_SECRET
+      link    mods-enabled/eap-eduroam               EAP, certificate
+      link    mods-enabled/files-eduroam             accounts in a file
+      => SUCCESS       4 linked, 2 unlinked
+
+[6/7] Creating certificates
+      write   certs/ca.cnf                           name of your CA
+      ...
+      cert    certs/server.pem                       created
+              name  radius.uxx.ac.th
+              DNS   radius.uxx.ac.th
+      => SUCCESS       4 written, 1 created
+
+[7/7] Finished
+      copies of replaced files: /root/freeradius-template-backup
+      => SUCCESS
+
+Summary
+  [1/7] Reading site.conf               SUCCESS
+  [2/7] Checking your values            SUCCESS      2 warnings
+  [3/7] Looking for edits made by hand  SUCCESS
+  [4/7] Writing configuration files     SUCCESS      12 written
+  [5/7] Enabling sites and modules      SUCCESS      4 linked, 2 unlinked
+  [6/7] Creating certificates           SUCCESS      4 written, 1 created
+  [7/7] Finished                        SUCCESS
 
 Next steps
   1. Set a test user in mods-config/files-eduroam/authorize, and
      remove it before going into service
-  2. Create the certificates in certs. With more than one server,
-     create them once and copy the whole certs directory with tar
-  3. ./script-fix-permissions
-  4. freeradius -XC     must end with  Configuration appears to be OK
+  2. ./script-fix-permissions
+  3. freeradius -XC     must end with  Configuration appears to be OK
 ```
 
 **บรรทัดที่ควรอ่านที่สุดคือขั้นที่ 1** เพราะเป็นการทวนค่าที่ตัวสร้างอ่านได้จริงจาก `site.conf` กลับมาให้เห็น ข้อผิดพลาดที่พบบ่อยที่สุดคือกรอกผิดช่องแล้วไม่รู้ตัว การดูบรรทัดเหล่านี้ทำให้จับได้ทันทีก่อนไปต่อ
@@ -379,10 +379,25 @@ Next steps
 |---|---|
 | `write` | เขียนไฟล์ใหม่จากค่าใน `site.conf` |
 | `same` | เนื้อหาที่จะเขียนเหมือนของเดิม จึงไม่แตะไฟล์ |
-| `keep` | เป็นไฟล์ของสถาบัน ตัวสร้างไม่เขียนทับ |
+| `keep` | ของเดิมที่ตัวสร้างไม่ทับ เช่นไฟล์ของสถาบันและใบรับรองที่มีอยู่แล้ว |
+| `link` | เปิดใช้ไซต์หรือโมดูลด้วยการทำ symlink |
+| `unlink` | ยกเลิกไซต์ที่แพคเกจเปิดไว้ |
+| `cert` | สร้างใบรับรอง |
 | `edit` | ตรวจพบว่าไฟล์ถูกแก้ด้วยมือ ตัวสร้างจะไม่เขียนทับและจะหยุด |
 | `skip` | ไม่เกี่ยวกับค่าที่เลือกไว้ จึงไม่ต้องทำ |
 | `warn` | ค่านั้นควรแก้ก่อนเปิดใช้งานจริง แต่ตัวสร้างทำงานต่อได้ |
+
+ทุกขั้นจบด้วยสถานะของขั้นนั้น และแสดงรวมกันอีกครั้งในส่วน `Summary` ตอนท้าย
+
+| สถานะของขั้น | หมายความว่า |
+|---|---|
+| `SUCCESS` | สำเร็จ |
+| `UNCHANGED` | ไม่เปลี่ยนแปลง ทุกอย่างตรงกับ `site.conf` อยู่แล้ว พบเมื่อรันซ้ำ |
+| `FAILED` | ไม่สำเร็จ ตัวสร้างหยุดที่ขั้นนั้นและบอกเหตุผล |
+| `NOT RUN` | ยังไม่ได้ทำ เพราะขั้นก่อนหน้าไม่สำเร็จ |
+| `WOULD CHANGE` | จะเปลี่ยนเมื่อรันจริง พบเฉพาะเมื่อใช้ `--dry-run` |
+
+ถ้ามีจำนวน `warning` ต่อท้าย ให้อ่านคำเตือนนั้นก่อนไปต่อ โดยเฉพาะขั้นที่ 6 เพราะตัวสร้างจะไม่ออกใบรับรองให้ถ้าชื่อสถาบันหรืออีเมลใน `site.conf` ยังเป็นค่าตัวอย่าง ให้แก้ค่าแล้วรันอีกครั้ง
 
 ถ้าขึ้นสถานะ `edit` แปลว่ามีคนแก้ไฟล์นั้นด้วยมือหลังจากตัวสร้างเขียนไปแล้ว ตัวสร้างจะหยุดเพื่อไม่ให้งานที่แก้ไว้หาย และแสดงบรรทัดที่ต่างจากค่าใน `site.conf` ตัวอย่างเช่น
 
@@ -396,13 +411,73 @@ Next steps
 
 บรรทัด `in the file` คือค่าที่อยู่ในไฟล์ตอนนี้ ส่วน `site.conf says` คือค่าที่จะได้ถ้าเขียนทับ secret และรหัสผ่านจะแสดงเป็น `<hidden>` เสมอ ถ้าการแก้นั้นไม่ต้องการแล้วจึงสั่ง `./script-generate --force` เพื่อเขียนทับ ไฟล์เดิมจะถูกสำรองไว้ก่อน
 
-ตัวสร้างรันซ้ำได้เสมอ และจะรันซ้ำอีกหลายครั้งในบทต่อ ๆ ไปเมื่อเปลี่ยนค่าใน `site.conf`
 
-### 2.9 เปิดไฟล์เพื่อทบทวนผลของตัวสร้าง
+**แก้ค่าแล้วรันซ้ำได้เสมอ** ถ้ากรอกผิดหรือต้องการเปลี่ยนค่าภายหลัง ให้แก้ที่ site.conf แล้วรันใหม่ ค่าใหม่จะไปถึงทุกไฟล์ครบเหมือนเดิม ไม่ต้องไล่แก้ทีละไฟล์และไม่ต้องกังวลว่าของเก่าจะค้าง ก่อนแก้ไฟล์ทุกครั้งสคริปต์จะสำรองของเดิมไว้ที่ /root/freeradius-template-backup/ ตามวันเวลาที่รัน และจะรันซ้ำอีกหลายครั้งในบทต่อ ๆ ไปเมื่อเปลี่ยนค่าใน site.conf
 
-ถึงตรงนี้ตัวสร้างทำงานเสร็จแล้ว ขั้นตอนนี้คือการเปิดไฟล์ดูว่าตัวสร้างเขียนอะไรให้บ้าง ไม่ต้องแก้อะไรถ้าค่าถูกต้อง
+**ขั้นตอนนี้รวมการสำเนาไฟล์ต้นแบบไว้แล้ว** ตัวสร้างอ่านค่า `ROLE` แล้วเลือกไฟล์ชุด `-main` หรือ `-sub` มาสร้างเป็นไฟล์ใช้งานให้เอง พร้อมเติมค่าของสถาบันลงไปในคราวเดียว **จึงไม่มีขั้นตอนสำเนาไฟล์ด้วยมือแยกต่างหาก และไม่ต้องทำซ้ำอีก**
 
-**ไฟล์ `radiusd.conf`** ตัวสร้างเพิ่มบรรทัด `$INCLUDE` ให้สองจุด จุดหนึ่งในส่วนพร็อกซีและอีกจุดหนึ่งในส่วนไคลเอนต์ เปิดดูว่าตรงตามนี้
+| ไฟล์ต้นแบบ | กลายเป็นไฟล์ใช้งาน |
+|---|---|
+| `proxy-eduroam-main.conf` หรือ `-sub` | `proxy-eduroam.conf` |
+| `clients-eduroam-main.conf` หรือ `-sub` | `clients-eduroam.conf` |
+| `sites-available/eduroam-main` หรือ `-sub` | `sites-available/eduroam` |
+
+**ไฟล์ของสถาบันสามไฟล์** คือ `proxy-local.conf` · `clients-local.conf` และ `mods-config/files-eduroam/authorize` ตัวสร้างสร้างให้เมื่อยังไม่มี แล้วไม่เขียนทับอีกเลย จึงแก้ไขได้ตามต้องการและจะไม่หายเมื่อรันตัวสร้างซ้ำหรืออัปเกรดชุดคอนฟิก
+
+**ขั้นตอนนี้รวมการเปิดใช้ไซต์กับโมดูล และการสร้างใบรับรองไว้แล้วด้วย** ตัวสร้างยกเลิกไซต์ของแพคเกจ ทำ symlink ของไซต์และโมดูลตามค่าใน `site.conf` แล้วออกใบรับรองให้ถ้ายังไม่มี ผลของสามเรื่องนี้พาดูในหัวข้อ 2.10, 3.2 และ 3.3 ซึ่งเป็นการตรวจผล ไม่ใช่ขั้นตอนที่ต้องทำซ้ำ
+
+**สิ่งที่สคริปต์ไม่ได้ทำให้** มีสี่อย่าง คือการติดตั้งแพคเกจ การนำใบรับรองของ CA ที่ออกให้ LDAP server มาวางไว้ที่ `certs/ldap-ca.pem` การสำเนาไดเร็กทอรี่ `certs` ข้ามเครื่องตามหัวข้อ 8.1 และการลงทะเบียนเครื่องเป็นไคลเอนต์บน NPS ทั้งสี่อย่างเป็นงานที่สคริปต์บนเครื่องเดียวทำแทนไม่ได้ หรือเป็นไฟล์ที่สคริปต์ไม่มีทางรู้ที่มา
+
+ส่วนการสลับแหล่งบัญชีผู้ใช้ระหว่างไฟล์ LDAP, MySQL และ Microsoft NPS สคริปต์ปรับไฟล์คุณสมบัติให้ตามค่า `BACKEND` และสลับกลับได้ด้วยวิธีเดียวกัน
+
+ชุดสคริปต์ในไดเร็กทอรี่คอนฟิกเรียกใช้ได้โดยตรงโดยไม่ต้องนำหน้าด้วย python3 หรือ bash หากเครื่องใดเมานต์ /etc ด้วยตัวเลือก noexec จนเรียก ./script-generate ไม่ได้ ให้ใช้ python3 script-generate แทน ซึ่งทำงานได้เหมือนกัน
+
+> **หมายเหตุ** เนื้อหาในไฟล์ที่ตัวสร้างเขียนให้ จะพาเปิดดูทีละไฟล์ในหัวข้อ 3.6 และ 4.4 ซึ่งเป็นการเปิดเพื่อ **ตรวจสอบผลของตัวสร้าง** ว่าค่าที่เติมมาตรงกับของสถาบันจริง ไม่ต้องกรอกค่าที่ตัวสร้างเติมมาแล้วซ้ำอีก
+>
+> ถ้าไม่ได้ใช้ตัวสร้าง สองหัวข้อนั้นคือจุดที่ต้องกรอกค่าของสถาบันเองทีละไฟล์
+>
+> สิ่งที่แก้ด้วยมือไว้จะไม่หายเมื่อรัน ./script-generate อีกครั้ง
+
+*เนื้อหาย่อหน้าต่อไปนี้และคำสั่งถัดจากนั้น สำหรับผู้ที่เลือกไม่ใช้ตัวสร้างเท่านั้น ผู้ที่รันตัวสร้างตามข้างบนแล้วให้ข้ามไปหัวข้อถัดไปได้เลย*
+
+หากต้องการกรอกเองทุกไฟล์โดยไม่ใช้สคริปต์ ให้สำเนาไฟล์ต้นแบบด้วยคำสั่งต่อไปนี้ เพิ่มบรรทัด `$INCLUDE` ใน `radiusd.conf` ตามตัวอย่างในหัวข้อ 2.9 และกรอกค่าตามหัวข้อ 3.6 และ 4.4 แต่ **ห้ามใช้สองวิธีสลับกันบนเครื่องเดียวกัน**
+
+>! **ห้ามรันคำสั่งข้างล่างนี้ ถ้ารัน ./script-generate ไปแล้ว**
+>!
+>! ตัวสร้างสำเนาและเติมค่าให้เรียบร้อยแล้ว การสำเนาซ้ำจะทับไฟล์ที่เติมค่าแล้วด้วยไฟล์ต้นแบบเปล่า ทำให้ realm และ shared secret ที่กรอกไว้หายไปทั้งหมด
+>!
+>! อาการนี้ตรวจจับยาก เพราะ freeradius -XC จะยังบอกว่าคอนฟิกถูกต้อง มันตรวจแค่รูปแบบการเขียน ไม่ได้ตรวจว่ามีค่าของสถาบันอยู่หรือไม่ ปัญหาจึงไปปรากฏตอนมีผู้ใช้งานจริง
+>!
+>! ถ้าเผลอรันไปแล้ว แก้ได้โดยรัน ./script-generate อีกครั้ง ค่าทั้งหมดจะถูกเติมกลับจาก site.conf
+
+```
+cp proxy-eduroam-main.conf  proxy-eduroam.conf
+cp clients-eduroam-main.conf  clients-eduroam.conf
+cp sites-available/eduroam-main  sites-available/eduroam
+
+cp -n template-pristine/proxy-local.conf  .
+cp -n template-pristine/clients-local.conf  .
+cp -n template-pristine/mods-config/files-eduroam/authorize  mods-config/files-eduroam/
+```
+
+จากนั้นยกเลิกไซต์ของแพคเกจ แล้วเปิดใช้ไซต์และโมดูลของ eduroam
+
+```
+rm sites-enabled/default sites-enabled/inner-tunnel
+
+ln -s ../sites-available/eduroam  sites-enabled/
+ln -s ../sites-available/eduroam-inner-tunnel  sites-enabled/
+ln -s ../mods-available/eap-eduroam  mods-enabled/
+ln -s ../mods-available/files-eduroam  mods-enabled/
+```
+
+เมื่อใช้ LDAP หรือ MySQL ให้ทำลิงก์ของ `ldap-eduroam` หรือ `sql-eduroam` ใน `mods-enabled` เพิ่มด้วยวิธีเดียวกัน หลังติดตั้งแพคเกจของโมดูลนั้นแล้ว ส่วนใบรับรองให้สร้างเองตามท้ายหัวข้อ 2.10.1
+
+### 2.9 ผลของตัวสร้างในไฟล์ radiusd.conf
+
+ไฟล์นี้แยกมาเป็นหัวข้อของตัวเอง เพราะเป็นไฟล์ของแพคเกจ freeradius ไม่ใช่ไฟล์ของชุดคอนฟิก การดูแลจึงต่างจากไฟล์อื่น
+
+ตัวสร้างเพิ่มบรรทัด `$INCLUDE` ให้สองจุด จุดหนึ่งในส่วนพร็อกซีและอีกจุดหนึ่งในส่วนไคลเอนต์ เปิดดูว่าตรงตามนี้
 
 ```
 nano radiusd.conf
@@ -423,80 +498,46 @@ $INCLUDE clients.conf
 $INCLUDE clients-eduroam.conf
 ```
 
+สองบรรทัดนี้คือสิ่งที่ทำให้ freeradius อ่านไฟล์คุณสมบัติของ eduroam ถ้าขาดไป เดมอนจะเริ่มทำงานได้ตามปกติและ `freeradius -XC` ก็ผ่าน แต่จะไม่รู้จัก realm และไม่รู้จักไคลเอนต์ของ eduroam เลย
+
 ตัวสร้างเพิ่มเฉพาะสองบรรทัดนี้ ไม่ได้นำไฟล์จากที่อื่นมาทับ เพราะ `radiusd.conf` ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS ซึ่งต้องคงไว้
 
 > **ข้อควรรู้** `radiusd.conf` เป็นไฟล์คอนฟิกของแพคเกจ เมื่ออัพเกรดแพคเกจ freeradius ในอนาคต `apt` จะถามว่าจะเก็บไฟล์ที่แก้ไว้หรือใช้ของใหม่ ให้ตอบว่าเก็บของเดิม แล้วรัน `./script-generate` อีกครั้งเพื่อให้แน่ใจว่าสองบรรทัดนั้นยังอยู่
 
-**ไฟล์ตามบทบาทของเครื่อง** ตัวสร้างเลือกไฟล์ต้นแบบตามค่า `ROLE` ให้เองแล้ว คือ `proxy-eduroam.conf` · `clients-eduroam.conf` และ `sites-available/eduroam` จึงไม่ต้องสำเนาไฟล์ `-main` หรือ `-sub` ด้วยมือ และ **ห้ามสำเนาทับหลังรันตัวสร้าง** เพราะจะได้ไฟล์ต้นแบบเปล่าที่ยังไม่มีค่าของสถาบัน
+### 2.10 สร้างไฟล์ Certificate
 
-**ไฟล์ของสถาบันสามไฟล์** คือ `proxy-local.conf` · `clients-local.conf` และ `mods-config/files-eduroam/authorize` ตัวสร้างสร้างให้เมื่อยังไม่มี แล้วไม่เขียนทับอีกเลย จึงแก้ไขได้ตามต้องการและจะไม่หายเมื่อรันตัวสร้างซ้ำหรืออัปเกรดชุดคอนฟิก
+**ขั้นตอนนี้สคริปต์ทำให้แล้วตั้งแต่หัวข้อ 2.8 ไม่ต้องรัน `bash bootstrap` ซ้ำอีก** ตัวสร้างเติมค่าของสถาบันลงในไฟล์ `.cnf` ทั้งสาม ใส่ `subjectAltName` ใน `xpextensions` ใส่รหัสกุญแจลงใน `mods-available/eap-eduroam` ให้ตรงกับ `server.cnf` แล้วจึงเรียก `bootstrap` ออกใบรับรองให้ในคราวเดียว
 
-ส่วนไฟล์ที่เหลือที่ตัวสร้างเขียนให้ จะทบทวนอีกครั้งในหัวข้อ 3.8 เมื่อระบบทำงานได้แล้ว
+**ถ้ามีใบรับรองอยู่แล้ว สคริปต์จะไม่แตะของเดิม** จึงรันซ้ำได้โดยใบรับรองไม่เปลี่ยน ข้อนี้สำคัญเพราะการออกใบใหม่ทำให้อุปกรณ์ของผู้ใช้ที่เคยยอมรับใบเดิมไว้ต้องยืนยันใหม่ทั้งหมด
 
-## 3. ติดตั้งให้ใช้งานกับบัญชีผู้ใช้แบบไฟล์
+>! **กรณีมีหลายเครื่อง ต้องสำเนาไดเร็กทอรี่ `certs` มาก่อนรันสคริปต์**
+>!
+>! ทุกเครื่องของ realm เดียวกันต้องใช้ใบรับรองใบเดียวกันและกุญแจเดียวกัน ถ้ารันสคริปต์บนเครื่องที่สองก่อนสำเนา `certs` มา เครื่องนั้นจะได้ CA คนละใบ
+>!
+>! อาการที่ตามมาคือผู้ใช้บางคนเชื่อมต่อไม่ได้เป็นบางครั้ง เฉพาะตอนที่คำขอไปตกที่เครื่องนั้น ซึ่งหาสาเหตุยากมากเพราะคอนฟิกทุกอย่างดูถูกต้อง
+>!
+>! ขั้นตอนที่ถูกต้องอยู่ในหัวข้อ 8.1 และตั้ง `CREATE_CERTS=no` ใน `site.conf` ของเครื่องที่สองขึ้นไปไว้อีกชั้นหนึ่ง
 
-### 3.1 ทบทวนค่าใน site.conf สำหรับบัญชีผู้ใช้แบบไฟล์
-
-ชุดคอนฟิกตั้งต้นมาด้วย `BACKEND=files` อยู่แล้ว จึงไม่ต้องแก้อะไรถ้าจะใช้บัญชีผู้ใช้แบบไฟล์ ขั้นตอนนี้เป็นการทบทวนว่าค่าที่กรอกไว้ในหัวข้อ 2.7 ถูกต้อง ก่อนจะเปิดใช้ไซต์และโมดูลในหัวข้อถัดไป
+ตรวจว่าใบรับรองเซิร์ฟเวอร์มีชื่อถูกต้องทั้ง CN และ subjectAltName
 
 ```
-grep -E "^(ROLE|REALM|ADDRESS_FAMILY|BACKEND)=" site.conf
+openssl x509 -in /etc/freeradius/3.0/certs/server.pem -noout -subject -ext subjectAltName
 --------
-ROLE=main
-REALM=uxx.ac.th
-ADDRESS_FAMILY=ipv4
-BACKEND=files
+subject=C=TH, ST=Bangkok, O=XX University, CN=radius.uxx.ac.th, emailAddress=eduroam@uxx.ac.th
+X509v3 Subject Alternative Name:
+    DNS:radius.uxx.ac.th
 ```
 
-บัญชีผู้ใช้แบบไฟล์ใช้สำหรับการติดตั้งและการทดสอบเท่านั้น ไม่เหมาะกับการใช้งานจริงที่มีผู้ใช้จำนวนมาก เมื่อระบบทำงานได้ครบแล้วจึงค่อยเปลี่ยนไปใช้แหล่งบัญชีจากระบบภายนอกตามบทที่ 5 ถึง 7
+ชื่อของใบรับรองเซิร์ฟเวอร์ต้องเป็นชื่อแบบโดเมน เช่น `radius.<realm>` ไม่ใช่คำบรรยายและไม่ใช่ที่อยู่ไอพี เพราะอุปกรณ์ของผู้ใช้ตรวจเซิร์ฟเวอร์ด้วยชื่อนี้ (ช่อง Domain ของ Android) ชื่อนี้ไม่จำเป็นต้องมีอยู่จริงใน DNS และทุกเครื่องของ realm ใช้ชื่อเดียวกันเพราะใช้ใบรับรองใบเดียวกัน ตั้งได้ที่ `SERVER_CN` ใน `site.conf` หรือเว้นว่างไว้เพื่อใช้ `radius.<REALM>`
 
-การเปลี่ยนแหล่งบัญชีในภายหลังทำได้โดยแก้ค่า `BACKEND` แล้วรันตัวสร้างซ้ำ ไม่ต้องติดตั้งใหม่
+#### 2.10.1 สิ่งที่ต้องตรวจสอบและทบทวน หรือหากต้องการปรับแต่งด้วยตนเอง
 
-### 3.2 ยกเลิกไซต์เดิม และเปิดใช้ไซต์ใหม่
+เปิดดูไฟล์ที่ตัวสร้างเขียนให้ เพื่อตรวจว่าค่าตรงกับของสถาบันจริง ไม่ต้องกรอกค่าที่ตัวสร้างเติมมาแล้วซ้ำอีก
 
-```
-cd /etc/freeradius/3.0/sites-enabled
-```
+ไฟล์ `ca.cnf` ข้อมูลของ CA ผู้ออกใบรับรอง
 
 ```
-rm -f default
-rm -f inner-tunnel
-ln -s ../sites-available/eduroam
-ln -s ../sites-available/eduroam-inner-tunnel
-ln -s ../sites-available/eduroam-status
-cd ..
-```
-
-### 3.3 เปิดใช้โมดูล eap-eduroam และ files-eduroam
-
-```
-cd /etc/freeradius/3.0/mods-enabled
-```
-
-```
-ln -s ../mods-available/eap-eduroam
-ln -s ../mods-available/files-eduroam
-cd ..
-```
-
-### 3.4 สร้างไฟล์ Certificate
-
-ถ้า realm ของสถาบันมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง ทุกเครื่องต้องใช้ใบรับรองใบเดียวกันและกุญแจเดียวกัน ห้ามรัน bash bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน ให้สร้างบนเครื่องแรก แล้วสำเนาทั้งไดเร็กทอรี่ certs ไปเครื่องที่เหลือ พร้อมใช้ site.conf ที่มีค่าเหมือนกัน ขั้นตอนเต็มอยู่ในหัวข้อ 8.1 realm ที่มีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง
-
-เหตุผลคืออุปกรณ์ของผู้ใช้จำใบรับรองและชื่อเซิร์ฟเวอร์ที่เคยยอมรับไว้ ถ้าสองเครื่องยื่นใบที่ต่างกัน ผู้ใช้จะถูกถามยืนยันใหม่หรือเชื่อมต่อไม่ได้เมื่อคำขอสลับไปอีกเครื่อง และอาการจะโผล่เฉพาะผู้ใช้บางคนเป็นบางครั้ง ซึ่งหาสาเหตุยากมาก
-
-ถ้าใช้ตัวสร้าง ค่าในไฟล์ certs/ca.cnf, server.cnf, client.cnf และ subjectAltName ใน xpextensions ถูกกรอกให้แล้วจาก site.conf จึงไม่ต้องแก้สามไฟล์นั้นด้วยมือ ตัวสร้างแก้เฉพาะส่วน DN ไม่แตะส่วน policy_match ซึ่งถ้าเผลอแก้จะทำให้ openssl หยุดด้วยข้อความ invalid type in 'policy' configuration
-
-ไม่ต้องลบไฟล์และไม่ต้องคัดลอกไฟล์จาก /usr/share/doc เพราะแพคเกจของ Debian ติดตั้งไฟล์ชุดนี้ไว้ในไดเร็กทอรี่ certs แล้ว และไม่ต้องแก้ Makefile ให้ปรับแก้เฉพาะจุดที่ต้องแก้ไขในไฟล์ .cnf ทั้งสาม รหัสกุญแจสร้างได้ด้วยคำสั่ง openssl rand -hex 12
-
-```
-cd /etc/freeradius/3.0/certs
-```
-
-แก้ไฟล์ ca.cnf ข้อมูลของ CA ผู้ออกใบรับรอง
-
-```
-nano ca.cnf
+nano /etc/freeradius/3.0/certs/ca.cnf
 --------
 [ CA_default ]
 ...
@@ -516,16 +557,11 @@ emailAddress        = eduroam@uxx.ac.th
 commonName          = "UXX Wi-Fi Certificate Authority"
 ```
 
-แก้ไฟล์ server.cnf ข้อมูลของใบรับรองเซิร์ฟเวอร์ ซึ่งเป็นใบที่อุปกรณ์ของผู้ใช้เห็น
+ไฟล์ `server.cnf` ข้อมูลของใบรับรองเซิร์ฟเวอร์ ซึ่งเป็นใบที่อุปกรณ์ของผู้ใช้เห็น
 
 ```
 nano server.cnf
 --------
-[ CA_default ]
-...
-default_days        = 3650
-...
-
 [ req ]
 input_password      = <KEY-PASSWORD>
 output_password     = <KEY-PASSWORD>
@@ -539,9 +575,7 @@ emailAddress        = eduroam@uxx.ac.th
 commonName          = radius.uxx.ac.th
 ```
 
-ชื่อของใบรับรองเซิร์ฟเวอร์ต้องเป็นชื่อแบบโดเมน เช่น radius.<realm> ไม่ใช่คำบรรยายและไม่ใช่ที่อยู่ไอพี เพราะอุปกรณ์ของผู้ใช้ตรวจเซิร์ฟเวอร์ด้วยชื่อนี้ (ช่อง Domain ของ Android) ชื่อนี้ไม่จำเป็นต้องมีอยู่จริงใน DNS และทุกเครื่องของ realm ใช้ชื่อเดียวกันเพราะใช้ใบรับรองใบเดียวกัน ถ้าใช้ตัวสร้าง ให้ใส่ใน SERVER_CN ของ site.conf หรือเว้นว่างไว้เพื่อใช้ radius.<REALM>
-
-ใส่ชื่อเดียวกันใน subjectAltName ของใบรับรองเซิร์ฟเวอร์ ที่ส่วน [ xpserver_ext] ของไฟล์ xpextensions (ตัวสร้างใส่ให้แล้ว)
+ชื่อเดียวกันนี้ต้องอยู่ใน `subjectAltName` ของไฟล์ `xpextensions` ด้วย
 
 ```
 nano xpextensions
@@ -551,18 +585,11 @@ nano xpextensions
 subjectAltName = DNS:radius.uxx.ac.th
 ```
 
-**ไม่ต้องแก้ส่วน [alt_names] ใน server.cnf** ส่วนนั้นไม่ถูกนำไปใช้ เพราะบรรทัด req_extensions = v3_req ถูกปิดไว้ และถ้าเปิด bootstrap จะล้มด้วยข้อความ no issuer certificate จาก authorityKeyIdentifier ในส่วน v3_req ค่า subjectAltName ที่ไปถึงใบรับรองจริงคือค่าใน xpextensions
-
-แก้ไฟล์ client.cnf
+ไฟล์ `client.cnf` ใช้ออกใบรับรองฝั่งไคลเอนต์ ซึ่งการติดตั้งแบบนี้ไม่ได้ใช้ แต่ `bootstrap` อ่านไฟล์นี้ด้วยจึงต้องมีค่าที่ถูกต้อง
 
 ```
 nano client.cnf
 --------
-[ CA_default ]
-...
-default_days        = 3650
-...
-
 [client]
 countryName         = TH
 stateOrProvinceName = Bangkok
@@ -572,37 +599,26 @@ emailAddress        = eduroam@uxx.ac.th
 commonName          = eduroam@uxx.ac.th
 ```
 
-สร้างใบรับรอง
+รหัสกุญแจเซิร์ฟเวอร์ใน `certs/server.cnf` และ `mods-available/eap-eduroam` ต้องตรงกัน ไม่เช่นนั้น freeradius จะเปิดกุญแจไม่ได้ ตัวสร้างใส่ค่าเดียวกันจาก `SERVER_KEY_PASSWORD` ให้ทั้งสองที่แล้ว
+
+สามเรื่องต่อไปนี้คือกับดักที่พบบ่อยเมื่อแก้ไฟล์เหล่านี้ด้วยมือ
+
+**ห้ามแก้ `countryName = match` ในส่วน `[policy_match]`** ถ้าเผลอแก้เป็น `TH` ด้วยคำสั่ง `sed` ที่กวาดทั้งไฟล์ `bootstrap` จะล้มด้วยข้อความ `TH:invalid type in 'policy' configuration` ตัวสร้างแก้เฉพาะส่วน DN จึงไม่มีปัญหานี้
+
+**ไม่ต้องแก้ส่วน `[alt_names]` ใน `server.cnf`** ส่วนนั้นไม่ถูกนำไปใช้ เพราะบรรทัด `req_extensions = v3_req` ถูกปิดไว้ และถ้าเปิด `bootstrap` จะล้มด้วยข้อความ `no issuer certificate` จาก `authorityKeyIdentifier` ในส่วน `v3_req` ค่า `subjectAltName` ที่ไปถึงใบรับรองจริงคือค่าใน `xpextensions`
+
+**ไม่ต้องลบไฟล์และไม่ต้องคัดลอกไฟล์จาก `/usr/share/doc`** เพราะแพคเกจของ Debian ติดตั้งไฟล์ชุดนี้ไว้ในไดเร็กทอรี่ `certs` แล้ว และไม่ต้องแก้ `Makefile`
+
+ถ้าต้องการออกใบรับรองเองโดยไม่ใช้ตัวสร้าง ให้แก้สามไฟล์ข้างบนให้ครบ สร้างรหัสกุญแจด้วย `openssl rand -hex 12` แล้วจึงรัน
 
 ```
+cd /etc/freeradius/3.0/certs
 bash bootstrap
 ```
 
-ตรวจว่าใบรับรองเซิร์ฟเวอร์มีชื่อถูกต้องทั้ง CN และ subjectAltName
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
-```
-openssl x509 -in server.pem -noout -subject -ext subjectAltName
---------
-subject=C=TH, ST=Bangkok, O=XX University, CN=radius.uxx.ac.th, emailAddress=eduroam@uxx.ac.th
-X509v3 Subject Alternative Name:
-    DNS:radius.uxx.ac.th
-```
-
-ใส่รหัสกุญแจเซิร์ฟเวอร์ใน eap-eduroam ให้ตรงกับใน server.cnf
-
-```
-cd ..
-
-nano mods-available/eap-eduroam
---------
-private_key_password = <KEY-PASSWORD>
-```
-
-รหัสกุญแจเซิร์ฟเวอร์ใน certs/server.cnf และ mods-available/eap-eduroam ต้องตรงกัน ไม่เช่นนั้น freeradius จะเปิดกุญแจไม่ได้ ถ้าแก้ไฟล์ .cnf ด้วยคำสั่ง sed ระวังอย่าแก้ countryName = match ในส่วน [policy_match] เพราะ bootstrap จะล้มด้วยข้อความ TH:invalid type in 'policy' configuration
-
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
-
-### 3.5 เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
+### 2.11 ปรับสิทธิ์ของไฟล์ และตรวจคอนฟิก
 
 ```
 cd /etc/freeradius/3.0
@@ -610,11 +626,11 @@ cd /etc/freeradius/3.0
 ./script-fix-permissions
 --------
 Setting owner and permissions on /etc/freeradius/3.0
-[1/5] owner root, group freerad    everything
-[2/5] 2750  root writes             directories
-[3/5] 640   freeradius may read     configuration files
-[4/5] 600   root only               site.conf
-[5/5] 600   root only               private keys and their passwords in certs
+[1/5] owner  root:freerad   everything           SUCCESS    81 changed
+[2/5] 2750   root writes    directories          SUCCESS    65 changed
+[3/5] 640    freerad reads  configuration files  SUCCESS    282 changed
+[4/5] 600    root only      site.conf            UNCHANGED
+[5/5] 600    root only      private keys         SUCCESS    7 changed
 
 Next step:  freeradius -XC
 
@@ -623,14 +639,95 @@ freeradius -XC
 Configuration appears to be OK
 ```
 
-ต้องรันทุกครั้งหลังแก้ไฟล์คอนฟิกหรือสร้างใบรับรองใหม่ เพราะไฟล์ที่สร้างขึ้นใหม่จะยังไม่มีสิทธิ์ที่ถูกต้อง
+`SUCCESS` คือแก้ให้แล้วตามจำนวนที่แสดง `UNCHANGED` คือถูกต้องอยู่แล้ว และ `FAILED` คือตั้งค่าไม่สำเร็จ มักเกิดจากไม่ได้รันด้วย root จำนวนที่เห็นจริงต่างจากตัวอย่างได้
+
+**รันซ้ำได้เสมอและควรรันบ่อย ๆ** สคริปต์นี้ไม่แก้เนื้อหาของไฟล์ใด ๆ ตั้งเจ้าของและสิทธิ์อย่างเดียว จึงรันกี่ครั้งก็ได้โดยไม่มีผลข้างเคียง ถ้าไม่แน่ใจว่าสิทธิ์ถูกต้องหรือไม่ ให้รันไว้ก่อน
+
+จังหวะที่ต้องรันเป็นอย่างน้อย
+
+| เมื่อ | เหตุผล |
+|---|---|
+| หลังรัน `./script-generate` ทุกครั้ง | ไฟล์ที่ตัวสร้างเขียนขึ้นใหม่ยังไม่มีสิทธิ์ที่ถูกต้อง |
+| หลังสร้างหรือต่ออายุใบรับรอง | ไฟล์กุญแจที่เกิดใหม่ต้องเป็น 600 |
+| หลังแก้ไฟล์คุณสมบัติด้วยมือ หรือสำเนาไฟล์มาจากที่อื่น | โดยเฉพาะไฟล์ที่สำเนาข้ามเครื่องมา ซึ่งมีเจ้าของและสิทธิ์ของเครื่องต้นทางติดมาด้วย |
+| หลังอัพเกรดชุดคอนฟิก | ไฟล์ที่แตกจาก `.tar.gz` มีสิทธิ์ตามที่บีบอัดไว้ |
+
+อาการที่พบเมื่อลืมรันคือ freeradius เริ่มบริการไม่ได้ และขึ้นข้อความ `rlm_eap_tls: Failed initializing SSL context`
 
 สคริปต์นี้ตั้งเจ้าของเป็น root กลุ่มเป็น freerad ไดเร็กทอรี่เป็น 2750 ไฟล์เป็น 640 และบังคับ site.conf เป็น 600
 
 เหตุที่ไม่ใช้ chown -Rh freerad:freerad แบบคู่มือฉบับก่อน เพราะคำสั่งนั้นทำให้ไฟล์เป็นของผู้ใช้ freerad ซึ่งเป็นผู้ใช้ที่ตัวเดมอนลดสิทธิ์ลงไปรัน เท่ากับเดมอนแก้คอนฟิกและกุญแจของตัวเองได้ และเพราะ chown ไม่เปลี่ยนสิทธิ์ ไฟล์จึงยังเป็น 644 คือผู้ใช้ทุกคนบนเครื่องอ่าน shared secret รหัสผ่านกุญแจ และรหัสผ่านฐานข้อมูลได้ เดมอนต้องการเพียงสิทธิ์อ่านไฟล์ในไดเร็กทอรี่นี้ ส่วนที่เดมอนต้องเขียนคือ /var/log/freeradius และ /var/run/freeradius ซึ่งอยู่นอกไดเร็กทอรี่คอนฟิก
 
 
-### 3.6 ทดสอบการทำงานแบบพื้นฐาน
+## 3. ติดตั้งให้ใช้งานกับบัญชีผู้ใช้แบบไฟล์
+
+### 3.1 ทบทวนค่าใน site.conf สำหรับบัญชีผู้ใช้แบบไฟล์
+
+ชุดคอนฟิกตั้งต้นมาด้วย `BACKEND=files` อยู่แล้ว จึงไม่ต้องแก้อะไรถ้าจะใช้บัญชีผู้ใช้แบบไฟล์ ขั้นตอนนี้เป็นการทบทวนว่าค่าที่กรอกไว้ในหัวข้อ 2.7 ถูกต้อง ก่อนจะตรวจไซต์และโมดูลที่สคริปต์เปิดใช้ให้ในหัวข้อถัดไป
+
+```
+grep -E "^(ROLE|REALM|ADDRESS_FAMILY|BACKEND)=" site.conf
+--------
+ROLE=main
+REALM=uxx.ac.th
+ADDRESS_FAMILY=ipv4
+BACKEND=files
+```
+
+บัญชีผู้ใช้แบบไฟล์ใช้สำหรับการติดตั้งและการทดสอบเท่านั้น ไม่เหมาะกับการใช้งานจริงที่มีผู้ใช้จำนวนมาก เมื่อระบบทำงานได้ครบแล้วจึงค่อยเปลี่ยนไปใช้แหล่งบัญชีจากระบบภายนอกตามบทที่ 5 ถึง 7
+
+การเปลี่ยนแหล่งบัญชีในภายหลังทำได้โดยแก้ค่า `BACKEND` แล้วรันตัวสร้างซ้ำ ไม่ต้องติดตั้งใหม่
+
+### 3.2 ไซต์ที่สคริปต์เปิดใช้ให้
+
+**ขั้นตอนนี้สคริปต์ทำให้แล้วตั้งแต่หัวข้อ 2.8 ไม่ต้องทำซ้ำอีก** ตัวสร้างยกเลิกไซต์ของแพคเกจและเปิดใช้ไซต์ของ eduroam ให้เอง ตามค่าใน `site.conf`
+
+| ไซต์ใน `sites-enabled` | สคริปต์ทำอะไร |
+|---|---|
+| `default` | ยกเลิก เพราะไซต์นี้รับคำขอทุกรูปแบบ และจะทับการทำงานของไซต์ eduroam |
+| `inner-tunnel` | ยกเลิก ไซต์ของ eduroam ใช้ `eduroam-inner-tunnel` แทน |
+| `eduroam` | เปิดใช้ ไซต์หลักที่รับคำขอจากอุปกรณ์เครือข่ายและจาก NRO |
+| `eduroam-inner-tunnel` | เปิดใช้ ไซต์ที่ตรวจบัญชีผู้ใช้ภายในอุโมงค์ TLS |
+| `eduroam-status` | เปิดใช้ **เฉพาะเมื่อกรอก `STATUS_SECRET` ไว้** ถ้าเว้นว่างก็ไม่เปิด และระบบยังให้บริการได้ตามปกติ |
+
+ตรวจผลได้ด้วยคำสั่งนี้
+
+```
+ls -l /etc/freeradius/3.0/sites-enabled
+--------
+eduroam -> ../sites-available/eduroam
+eduroam-inner-tunnel -> ../sites-available/eduroam-inner-tunnel
+```
+
+ถ้ายังเห็น `default` หรือ `inner-tunnel` อยู่ แปลว่าไฟล์นั้นไม่ใช่ลิงก์ที่แพคเกจวางไว้ สคริปต์จึงไม่ลบให้และขึ้นคำเตือนไว้แทน ให้ตรวจก่อนว่าเป็นของที่ตั้งใจวางไว้เองหรือไม่ ถ้าไม่ใช่จึงลบด้วยมือ
+
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+
+### 3.3 โมดูลที่สคริปต์เปิดใช้ให้
+
+**ขั้นตอนนี้สคริปต์ทำให้แล้วเช่นกัน** ตัวสร้างเลือกเปิดใช้โมดูลตามค่า `BACKEND` ที่กรอกไว้
+
+| โมดูลใน `mods-enabled` | เปิดใช้เมื่อ |
+|---|---|
+| `eap-eduroam` | ทุกกรณี เป็นโมดูลที่ทำ EAP และถือใบรับรองของเซิร์ฟเวอร์ |
+| `files-eduroam` | ทุกกรณี เพราะ `eduroam-inner-tunnel` เรียกโมดูลนี้ไว้ตั้งต้น **ถ้าลบลิงก์นี้ freeradius จะเริ่มบริการไม่ได้** |
+| `ldap-eduroam` | `BACKEND=ldap` ดูบทที่ 5 |
+| `sql-eduroam` | `BACKEND=sql` หรือเปิดการเก็บบันทึกการเข้าใช้งานตามหัวข้อ 8.2 |
+
+ตรวจผลได้ด้วยคำสั่งนี้
+
+```
+ls -l /etc/freeradius/3.0/mods-enabled
+--------
+eap-eduroam -> ../mods-available/eap-eduroam
+files-eduroam -> ../mods-available/files-eduroam
+```
+
+เมื่อเปลี่ยน `BACKEND` ในภายหลัง สคริปต์จะเปิดโมดูลของแหล่งใหม่ให้ แต่**ไม่ลบลิงก์ของโมดูลเดิม** เพราะการลบเป็นการตัดสินใจของผู้ดูแล โมดูลที่โหลดไว้เฉย ๆ โดยไม่มีใครเรียกใช้ไม่ทำให้ทำงานผิด สคริปต์จะขึ้นคำเตือนพร้อมคำสั่งที่ใช้เอาออกไว้ให้
+
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+
+### 3.4 ทดสอบการทำงานแบบพื้นฐาน
 
 บัญชีผู้ใช้สำหรับการทดสอบอยู่ในไฟล์ `mods-config/files-eduroam/authorize` ซึ่งเป็นไฟล์ของสถาบัน ตัวสร้างสร้างให้ครั้งแรกแล้วไม่เขียนทับอีก
 
@@ -677,7 +774,7 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 
 ตัวเลือก -A กำหนด outer identity เป็น anonymous@uxx.ac.th ถ้าไม่ใส่ ใน freeradius -X จะเห็นข้อความ WARNING: Outer and inner identities are the same. User privacy is compromised. ซึ่งไม่ใช่ข้อผิดพลาด แต่แสดงว่าชื่อจริงของผู้ใช้ถูกส่งผ่านทุกเครื่องระหว่างทางโดยไม่เข้ารหัส ควรแนะนำผู้ใช้ให้ตั้ง outer identity เป็น anonymous@<realm>
 
-### 3.7 ลงทะเบียนอุปกรณ์เครือข่ายของสถาบัน
+### 3.5 ลงทะเบียนอุปกรณ์เครือข่ายของสถาบัน
 
 เพิ่ม IP address หรือเครือข่ายของ Anonymous Access Point
 
@@ -714,7 +811,7 @@ client 192.168.0.0/24 {
 }
 ```
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 **การตั้งค่าอุปกรณ์ Wireless Controller**
 
@@ -726,7 +823,7 @@ client 192.168.0.0/24 {
 สิ่งที่ต้องทำที่ฝั่ง RADIUS server ก่อนไปตั้งค่าอุปกรณ์ คือลงทะเบียนอุปกรณ์ในไฟล์ clients-local.conf ตามหัวข้อนี้ แล้วจดค่าสามอย่างไว้ใช้ที่ฝั่งอุปกรณ์ คือหมายเลขไอพีของ RADIUS server · shared secret ที่ตั้งไว้ · และพอร์ต 1812 กับ 1813
 
 
-### 3.8 สิ่งที่ต้องตรวจสอบและทบทวน หรือหากต้องการปรับแต่งด้วยตนเอง
+### 3.6 สิ่งที่ต้องตรวจสอบและทบทวน หรือหากต้องการปรับแต่งด้วยตนเอง
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -756,7 +853,7 @@ realm ~.uxx.ac.th {
 }
 ```
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 **แก้ไขไฟล์ sites-available/eduroam**
 
@@ -809,9 +906,9 @@ pre-proxy {
 }
 ```
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
-### 3.9 ทางเลือกของแหล่งบัญชีผู้ใช้
+### 3.7 ทางเลือกของแหล่งบัญชีผู้ใช้
 
 บทที่ 5 ถึง 7 เป็นทางเลือก เลือกแหล่งบัญชีที่ตรงกับสถาบัน ความต่างของแต่ละแบบสรุปได้ดังนี้ สองช่อง sites-available ตัวสร้างปรับให้ตามค่า `BACKEND` แล้ว ผู้ติดตั้งทำเฉพาะช่อง mods-enabled และช่องแพคเกจ
 
@@ -844,7 +941,7 @@ systemctl restart freeradius
 
 ตัวสร้างจะนำค่านี้ไปเติมให้ครบทั้งสี่จุด คือฝั่ง home server ของ nro1 และ nro2 ใน `proxy-eduroam.conf` และฝั่งไคลเอนต์ของทั้งสองเครื่องใน `clients-eduroam.conf` ไม่ต้องกรอกซ้ำสี่ครั้งและไม่มีโอกาสกรอกไม่ตรงกัน
 
-ที่อยู่ของ nro1 และ nro2 ตัวสร้างกำหนดให้เองตามตระกูลที่อยู่ที่เลือกไว้ใน `ADDRESS_FAMILY` จึงไม่ต้องกรอก
+ที่อยู่ของ nro1 และ nro2 ตัวสร้างกำหนดให้เองตามค่าที่เลือกไว้ใน `ADDRESS_FAMILY` จึงไม่ต้องกรอก
 
 ### 4.2 ทดสอบการทำงานด้วยผู้ใช้ eduroam จาก IdP อื่น
 
@@ -912,7 +1009,7 @@ nro2 ไม่ตอบถือเป็นข้อสังเกต ไม�
 
 - secret กับ NRO และ Sub-realm เป็นค่าที่ได้รับจริง ไม่ใช่ XXXXXXXXXXXXXXXX
 
-- secret ของ status server ไม่ใช่ CHANGE-ME-STATUS-SECRET
+- ถ้าเปิดใช้ไซต์ eduroam-status ไว้ ต้องตั้ง secret แล้ว ไม่ใช่ CHANGE-ME-STATUS-SECRET
 
 - รหัสกุญแจใบรับรองไม่ใช่ whatever และตรงกันระหว่าง certs/server.cnf กับ mods-available/eap-eduroam
 
@@ -965,7 +1062,7 @@ NRO ของ eduroam-TH มีเครื่องแม่ข่ายสอ�
 
 ห้ามเปลี่ยน keyed-balance เป็น load-balance เพราะ load-balance กระจายงานทีละแพ็กเกต ทำให้แพ็กเกตของการสนทนา EAP ชุดเดียวกันไปคนละเครื่อง แล้วการยืนยันตัวตนล้มเหลวแบบสุ่ม ซึ่งเป็นอาการที่หาสาเหตุยากที่สุดอย่างหนึ่ง ส่วน keyed-balance เลือกเครื่องจากการ hash ค่า Load-Balance-Key ที่กำหนดไว้ในส่วน pre-proxy ของ sites-available/eduroam ค่าเดียวกันไปเครื่องเดียวกันเสมอ จึงทำให้ทุกแพ็กเกตของการสนทนาเดียวกันไปที่เครื่องเดิมตามที่ EAP บังคับ ถ้าไม่ตั้ง Load-Balance-Key ไว้ keyed-balance จะทำงานเหมือน load-balance
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 **แก้ไขไฟล์ clients-eduroam.conf**
 
@@ -1010,7 +1107,7 @@ client eduroam-th-2 {
 
 secret ใน proxy-eduroam.conf และ clients-eduroam.conf ต้องเป็นค่าเดียวกันที่ได้รับจาก NRO
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 ## 5. เชื่อมต่อกับ LDAP Server
 
@@ -1130,17 +1227,21 @@ LDAP_USER_ATTR=uid
 cp <LDAP-SERVER-CA.pem> /etc/freeradius/3.0/certs/ldap-ca.pem
 ```
 
-### 5.5 เปิดใช้งานโมดูล ldap-eduroam
+### 5.5 โมดูล ldap-eduroam ที่สคริปต์เปิดใช้ให้
+
+**สคริปต์เปิดใช้โมดูลให้แล้วตอนรันในหัวข้อ 5.4 ไม่ต้องทำ symlink เอง** เพราะ `BACKEND=ldap` ตรวจผลได้ด้วยคำสั่งนี้
 
 ```
-cd /etc/freeradius/3.0/mods-enabled
+ls -l /etc/freeradius/3.0/mods-enabled/ldap-eduroam
+--------
+ldap-eduroam -> ../mods-available/ldap-eduroam
 ```
 
-```
-ln -s ../mods-available/ldap-eduroam
-```
+ลิงก์ของโมดูลเดิมเช่น `files-eduroam` ยังอยู่ สคริปต์ไม่ลบให้ตามเหตุผลในหัวข้อ 3.3 และ **ห้ามลบลิงก์ `files-eduroam`** เพราะ `sites-available/eduroam-inner-tunnel` ยังเรียกโมดูลนี้ก่อน `ldap-eduroam` บัญชีในไฟล์จึงยังใช้ได้ ให้ลบบัญชีทดสอบออกก่อนเปิดใช้งานจริง
 
-### 5.6 เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
+### 5.6 ปรับสิทธิ์ของไฟล์ และตรวจคอนฟิก
+
+รันทุกครั้งหลังรันตัวสร้าง ตามเหตุผลในหัวข้อ 2.11
 
 ```
 cd /etc/freeradius/3.0
@@ -1251,7 +1352,7 @@ eap-eduroam
 ...
 ```
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 **แก้ไขไฟล์ mods-available/ldap-eduroam**
 
@@ -1309,7 +1410,7 @@ server ต้องเป็นชื่อเครื่องที่ตร�
 
 ห้ามใช้การ bind แบบไม่ระบุตัวตน จากการทดสอบกับ slapd ของ Debian 13 ด้วย ACL ตั้งต้น ผู้ใดก็อ่าน sambaNTPassword ได้ และ NT Hash ใช้แทนรหัสผ่านได้ ให้สร้างบัญชีและจำกัดสิทธิ์ตามขั้นก่อนหน้า
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 ## 6. เชื่อมต่อกับ MySQL
 
@@ -1387,17 +1488,19 @@ SQL_USER_WITH_REALM=no
 
 ตัวสร้างจะเติมค่าลงใน `mods-available/sql-eduroam` ปรับบล็อกการค้นบัญชีใน `sites-available/eduroam-inner-tunnel` ให้เรียก `sql-eduroam` และตั้ง `sql_user_name` ใน `queries-eduroam.conf` ให้ตรงกับค่า `SQL_USER_WITH_REALM` ที่เลือกไว้
 
-### 6.4 เปิดใช้งานโมดูล sql-eduroam
+### 6.4 โมดูล sql-eduroam ที่สคริปต์เปิดใช้ให้
+
+**สคริปต์เปิดใช้โมดูลให้แล้วตอนรันในหัวข้อ 6.3 ไม่ต้องทำ symlink เอง** ทั้งกรณี `BACKEND=sql` และกรณีเปิดการเก็บบันทึกการเข้าใช้งานตามหัวข้อ 8.2 ตรวจผลได้ด้วยคำสั่งนี้
 
 ```
-cd /etc/freeradius/3.0/mods-enabled
+ls -l /etc/freeradius/3.0/mods-enabled/sql-eduroam
+--------
+sql-eduroam -> ../mods-available/sql-eduroam
 ```
 
-```
-ln -s ../mods-available/sql-eduroam
-```
+### 6.5 ปรับสิทธิ์ของไฟล์ และตรวจคอนฟิก
 
-### 6.5 เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
+รันทุกครั้งหลังรันตัวสร้าง ตามเหตุผลในหัวข้อ 2.11
 
 ```
 cd /etc/freeradius/3.0
@@ -1505,7 +1608,7 @@ authenticate {
 ...
 ```
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 **แก้ไขไฟล์ mods-available/sql-eduroam**
 
@@ -1541,7 +1644,7 @@ sql sql-eduroam {
 }
 ```
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 **แก้ไขไฟล์ mods-config/sql/main/mysql/queries-eduroam.conf**
 
@@ -1600,7 +1703,7 @@ authorize_reply_query = "\
 ...
 ```
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 ## 7. เชื่อมต่อกับ Microsoft NPS
 
@@ -1923,7 +2026,7 @@ realm nps.uxx.ac.th {
 }
 ```
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 **แก้ไขไฟล์ sites-available/eduroam**
 
@@ -1961,7 +2064,7 @@ authorize {
 }
 ```
 
-> **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
+> **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
 ## 8. การติดตั้งขั้นสูง
 บทนี้เป็นการติดตั้งเพิ่มเติมจากการติดตั้งปกติ ผู้ที่ติดตั้ง RADIUS server เครื่องเดียวและไม่ต้องการเก็บสถิติ ไม่ต้องอ่านบทนี้
@@ -1983,6 +2086,7 @@ SRC=root@radius1.uxx.ac.th:/etc/freeradius/3.0
 
 scp $SRC/site.conf  .
 chmod 600 site.conf
+sed -i 's/^CREATE_CERTS=.*/CREATE_CERTS=no/' site.conf
 
 ssh root@radius1.uxx.ac.th "tar cf - -C /etc/freeradius/3.0 certs" | \
     tar xf - -C /etc/freeradius/3.0
@@ -2018,24 +2122,24 @@ freeradius -XC
 
 | หัวข้อ | ไฟล์ที่ต้องสำเนา |
 |---|---|
-| 2.7 กรอกค่าของสถาบันด้วยไฟล์เดียว | `site.conf` แล้วรัน `./script-generate` ที่เครื่องปลายทาง |
-| 3.4 สร้างไฟล์ Certificate | ไดเร็กทอรี่ `certs` ทั้งไดเร็กทอรี่ ด้วย `tar` และ `mods-available/eap-eduroam` |
-| 3.7 ลงทะเบียนอุปกรณ์เครือข่ายของสถาบัน | `clients-local.conf` |
-| 3.8 สิ่งที่ต้องตรวจสอบและทบทวน | `proxy-eduroam.conf` และ `sites-available/eduroam` |
+| 2.7 เตรียมไฟล์ site.conf | `site.conf` แล้วรัน `./script-generate` ที่เครื่องปลายทาง |
+| 2.10 สร้างไฟล์ Certificate | ไดเร็กทอรี่ `certs` ทั้งไดเร็กทอรี่ ด้วย `tar` และ `mods-available/eap-eduroam` |
+| 3.5 ลงทะเบียนอุปกรณ์เครือข่ายของสถาบัน | `clients-local.conf` |
+| 3.6 สิ่งที่ต้องตรวจสอบและทบทวน | `proxy-eduroam.conf` และ `sites-available/eduroam` |
 | 4.4 สิ่งที่ต้องตรวจสอบและทบทวน | `proxy-eduroam.conf` และ `clients-eduroam.conf` |
 | 5.8 สิ่งที่ต้องตรวจสอบและทบทวน | `sites-available/eduroam-inner-tunnel` · `mods-available/ldap-eduroam` · `certs/ldap-ca.pem` |
 | 6.7 สิ่งที่ต้องตรวจสอบและทบทวน | `sites-available/eduroam-inner-tunnel` · `mods-available/sql-eduroam` · `mods-config/sql/main/mysql/queries-eduroam.conf` |
 | 7.10 สิ่งที่ต้องตรวจสอบและทบทวน | `proxy-eduroam.conf` และ `sites-available/eduroam` |
 | 8.3 การรับเครื่องให้บริการย่อย | `proxy-local.conf` และ `clients-local.conf` |
 
-ค่าที่ **ไม่ต้อง** ให้เหมือนกันคือ `STATUS_SECRET` เพราะใช้เฉพาะการขอสถิติที่ `127.0.0.1` ของเครื่องตัวเอง
+ค่าที่ **ไม่ต้อง** ให้เหมือนกันคือ `STATUS_SECRET` เพราะใช้เฉพาะการขอสถิติที่ `127.0.0.1` ของเครื่องตัวเอง และ `CREATE_CERTS` ซึ่งเป็น `yes` ที่เครื่องแรกและ `no` ที่เครื่องอื่น
 
 หลังสำเนาทุกครั้ง ให้รัน `./script-fix-permissions` แล้ว `freeradius -XC` ที่เครื่องปลายทางเสมอ
 
 
 #### 8.1.4 ทำที่ radius1
 
-ติดตั้งตามคู่มือทุกขั้นตอนตามปกติ ไม่มีอะไรต่างจากการมีเครื่องเดียว เมื่อถึงขั้นสร้างใบรับรองก็รัน bash bootstrap ตามปกติ
+ติดตั้งตามคู่มือทุกขั้นตอนตามปกติ ไม่มีอะไรต่างจากการมีเครื่องเดียว ตัวสร้างออกใบรับรองให้ในหัวข้อ 2.8 ตามปกติ
 
 เมื่อเสร็จแล้วตรวจว่ามี site.conf และไดเร็กทอรี่ certs ที่มีใบรับรองครบ (ca.pem, ca.key, server.pem)
 
@@ -2049,11 +2153,17 @@ ls -l /etc/freeradius/3.0/certs
 
 แตกชุดคอนฟิกลง /etc/freeradius/3.0 ด้วยไฟล์ .tar.gz **ไฟล์เดียวกับที่ใช้ที่ radius1** แล้วทำตามคู่มือเหมือนเดิม ยกเว้นสองหัวข้อที่เปลี่ยนไปดังนี้
 
-**แทนหัวข้อ 2.7 กรอกค่าของสถาบันด้วยไฟล์เดียว** ไม่ต้องกรอก site.conf ใหม่ ให้สำเนาจาก radius1 มาทั้งไฟล์
+**แทนหัวข้อ 2.7 เตรียมไฟล์ site.conf** ไม่ต้องกรอก site.conf ใหม่ ให้สำเนาจาก radius1 มาทั้งไฟล์
 
-ไฟล์ site.conf ไม่มีค่าใดที่ผูกกับตัวเครื่อง ไม่มีที่อยู่ไอพีของตัวเองและไม่มีชื่อโฮสต์ จึงใช้ไฟล์เดียวกันได้ทุกเครื่องของ realm
+ไฟล์ site.conf ไม่มีค่าใดที่ผูกกับตัวเครื่อง ไม่มีที่อยู่ไอพีของตัวเองและไม่มีชื่อโฮสต์ จึงใช้ไฟล์เดียวกันได้ทุกเครื่องของ realm ค่าเดียวที่ควรแก้หลังสำเนาคือ `CREATE_CERTS=no`
 
-**แทนหัวข้อ 3.4 สร้างไฟล์ Certificate** ห้ามรัน bash bootstrap ที่ radius2 ให้สำเนาใบรับรองจาก radius1 มาแทน
+**แทนหัวข้อ 2.10 สร้างไฟล์ Certificate** ไม่ต้องให้ตัวสร้างออกใบรับรองที่ radius2 ให้สำเนาไดเร็กทอรี่ `certs` จาก radius1 มาแทน
+
+>! **ต้องสำเนา `certs` มาก่อนรัน `./script-generate` เสมอ**
+>!
+>! ถ้ารันตัวสร้างก่อน เครื่องนี้จะได้ CA และใบรับรองคนละใบกับ radius1 ทันที เพราะตัวสร้างเห็นว่ายังไม่มี `certs/server.pem` ก็จะออกใบให้
+>!
+>! ตั้ง `CREATE_CERTS=no` ใน `site.conf` ของเครื่องนี้ไว้อีกชั้นหนึ่ง แล้วตัวสร้างจะไม่ออกใบรับรองให้ไม่ว่าลำดับจะสลับหรือไม่
 
 ```
 # on radius2
@@ -2061,11 +2171,12 @@ cd /etc/freeradius/3.0
 
 scp root@radius1.uxx.ac.th:/etc/freeradius/3.0/site.conf .
 chmod 600 site.conf
-./script-generate
+sed -i 's/^CREATE_CERTS=.*/CREATE_CERTS=no/' site.conf
 
 ssh root@radius1.uxx.ac.th "tar cf - -C /etc/freeradius/3.0 certs" | \
     tar xf - -C /etc/freeradius/3.0
 
+./script-generate
 ./script-fix-permissions
 freeradius -XC
 ```
@@ -2086,7 +2197,7 @@ make: 'server.pem' is up to date.
 
 ต้องรัน ./script-fix-permissions หลังสำเนาทุกครั้ง เพราะไฟล์ที่ข้ามเครื่องมาจะมีเจ้าของและสิทธิ์ไม่ถูกต้อง อาการถ้าลืมคือ freeradius เริ่มบริการไม่ได้ และขึ้นข้อความ rlm_eap_tls: Failed initializing SSL context
 
-ส่วนหัวข้อที่เหลือทำตามคู่มือตามปกติทุกข้อ ทั้งการทำ symlink ใน sites-enabled และ mods-enabled การตั้งรหัส status server และการทดสอบ
+ส่วน symlink ใน `sites-enabled` และ `mods-enabled` ตัวสร้างทำให้เองที่เครื่องนี้แล้วเพราะอ่านค่าจาก `site.conf` ไฟล์เดียวกัน หัวข้อที่เหลือทำตามคู่มือตามปกติทุกข้อ
 
 #### 8.1.6 ตรวจว่าทั้งสองเครื่องใช้ใบเดียวกันจริง
 
@@ -2114,7 +2225,7 @@ cat /etc/freeradius/3.0/VERSION
 
 ### 8.2 การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูลเพื่อทำสถิติ
 
-หัวข้อนี้ไม่เกี่ยวกับการเลือกแหล่งบัญชีผู้ใช้ในหัวข้อ 3.9 และบทที่ 5 ถึง 7 เปิดใช้ได้ไม่ว่าบัญชีผู้ใช้จะอยู่ในไฟล์ LDAP MySQL หรือ Microsoft NPS และไม่ได้มาแทนการบันทึกลงไฟล์ในหัวข้อ 9.5 ซึ่งยังทำงานอยู่เสมอ
+หัวข้อนี้ไม่เกี่ยวกับการเลือกแหล่งบัญชีผู้ใช้ในหัวข้อ 3.7 และบทที่ 5 ถึง 7 เปิดใช้ได้ไม่ว่าบัญชีผู้ใช้จะอยู่ในไฟล์ LDAP MySQL หรือ Microsoft NPS และไม่ได้มาแทนการบันทึกลงไฟล์ในหัวข้อ 9.5 ซึ่งยังทำงานอยู่เสมอ
 
 การบันทึกสองแบบนี้ทำคนละหน้าที่ ไฟล์ detail เก็บทุกแอตทริบิวต์ของทุกคำขอ เหมาะกับการไล่ปัญหาและการสืบหาผู้ใช้ที่ใช้งานไม่เหมาะสม แต่ไฟล์ใหญ่และค้นยาก ส่วนตารางในฐานข้อมูลเก็บเฉพาะช่องที่ใช้ทำสถิติ จึงเล็ก ค้นได้ด้วยคำสั่ง SQL และเก็บย้อนหลังได้นานโดยไม่เปลืองพื้นที่
 
@@ -2217,7 +2328,7 @@ systemctl restart freeradius
 
 #### 8.2.4 ตรวจว่าบันทึกจริง
 
-ยิงทดสอบหนึ่งครั้งตามหัวข้อ 3.6 ทั้งแบบรหัสผ่านถูกและรหัสผ่านผิด แล้วตรวจ
+ยิงทดสอบหนึ่งครั้งตามหัวข้อ 3.4 ทั้งแบบรหัสผ่านถูกและรหัสผ่านผิด แล้วตรวจ
 
 ```
 ./script-check
@@ -2637,6 +2748,8 @@ Mon Oct 26 15:33:43 2015
 
 ไซต์ eduroam-status เปิดพอร์ต 18121 ที่ 127.0.0.1 สำหรับขอสถิติการทำงาน ใช้ secret ที่ตั้งไว้ในไฟล์ sites-available/eduroam-status
 
+ไซต์นี้เปิดใช้เฉพาะเมื่อกรอก `STATUS_SECRET` ไว้ใน `site.conf` ตามหัวข้อ 2.7 ถ้ายังไม่ได้กรอก ให้กรอกแล้วรัน `./script-generate` กับ `./script-fix-permissions` อีกครั้ง แล้วรีสตาร์ตบริการ
+
 ```
 grep secret /etc/freeradius/3.0/sites-available/eduroam-status
 
@@ -2696,19 +2809,21 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 | conf.nro.pool | ชนิดของ pool เป็น keyed-balance | ห้ามใช้ load-balance ให้รัน ./script-generate ใหม่ |
 | conf.nro.balance_key | ตั้ง Load-Balance-Key ในส่วน pre-proxy แล้ว | รัน ./script-generate ใหม่ |
 | conf.secret.nro | secret ที่ใช้กับ NRO ตรงกันครบทั้งสี่จุด | แก้ NRO_SECRET ใน site.conf แล้วรัน ./script-generate ใหม่ |
-| conf.family | ตระกูลที่อยู่ไอพีสอดคล้องกันทั้ง listen และ NRO | แก้ ADDRESS_FAMILY ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.family | ใช้ IPv4 หรือ IPv6 สอดคล้องกันทั้ง listen และ NRO | แก้ ADDRESS_FAMILY ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.parent | เฉพาะ ROLE=sub เครื่องของ realm หลักตั้งไว้ครบทุกจุดและใช้ที่อยู่เดียวกัน | แก้ PARENT_IP ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.secret.parent | เฉพาะ ROLE=sub secret ที่ใช้กับ realm หลักตรงกันทั้งสองไฟล์ | แก้ PARENT_SECRET ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.proxy_local | มีไฟล์ proxy-local.conf และถูกเรียกจาก proxy-eduroam.conf | รัน ./script-generate ใหม่ |
-| conf.backend_sql | เมื่อ BACKEND=sql โมดูล sql-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | เปิดโมดูลตามหัวข้อ 6.4 แล้วรัน ./script-generate ใหม่ |
-| conf.backend_ldap | เมื่อ BACKEND=ldap โมดูล ldap-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | เปิดโมดูลตามหัวข้อ 5.5 แล้วรัน ./script-generate ใหม่ |
+| conf.sites_enabled | เปิดไซต์ของ eduroam ครบตาม site.conf และไม่มีไซต์ default กับ inner-tunnel ของแพคเกจค้างอยู่ | รัน ./script-generate ใหม่ แล้วอ่านคำเตือนถ้ามี |
+| conf.mods_enabled | เปิดโมดูลที่ต้องใช้ครบตาม site.conf | รัน ./script-generate ใหม่ แล้วอ่านคำเตือนถ้ามี |
+| conf.backend_sql | เมื่อ BACKEND=sql โมดูล sql-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
+| conf.backend_ldap | เมื่อ BACKEND=ldap โมดูล ldap-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
 | conf.access_log | ค่า ACCESS_LOG เป็น none หรือ mysql | แก้ ACCESS_LOG ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.access_include | sites-available/eduroam เรียก eduroam-access.conf ครบสองจุด | รัน ./script-generate ใหม่ ถ้าขาดจุดใดจะไม่มีบันทึกของรายการที่ผ่านหรือที่ถูกปฏิเสธ |
 | conf.access_sql_once | บันทึกหนึ่งแถวต่อการยืนยันตัวตนหนึ่งครั้ง และเป็น realm ของสถาบัน | ลบการเรียก sql-eduroam ที่เพิ่มเองในส่วน post-auth แล้วรัน ./script-generate ใหม่ |
 | sql.access_query | คำสั่งบันทึกไม่มีรหัสผ่านของผู้ใช้ | รัน ./script-generate ใหม่ ห้ามเพิ่มคอลัมน์รหัสผ่านเอง |
 | sql.access_table | ตาราง eduroam_access มีอยู่และครบ | สร้างตารางและให้สิทธิ์ตามหัวข้อ 8.2.1 |
 | sql.access_rows | จำนวนแถวและเวลาของแถวล่าสุด | เป็นข้อมูลประกอบ ไม่มีเกณฑ์ตก |
-| cert.present | มีไฟล์ใบรับรองของเซิร์ฟเวอร์ | สร้างใบรับรองตามหัวข้อ 3.4 สร้างไฟล์ Certificate |
+| cert.present | มีไฟล์ใบรับรองของเซิร์ฟเวอร์ | รัน ./script-generate ใหม่ หรือสำเนา certs จากเครื่องแรกตามหัวข้อ 8.1.5 |
 | cert.expiry | วันหมดอายุของใบรับรอง | เหลือไม่ถึง 60 วันให้เตรียมออกใบใหม่ หมดอายุแล้วผู้ใช้ทั้ง realm จะเชื่อมต่อไม่ได้ |
 | cert.chain | ใบรับรองเซิร์ฟเวอร์ออกโดย CA ที่ตั้งไว้ | สร้างใบรับรองใหม่ทั้งชุดจาก CA เดียวกัน |
 | cert.key.password | รหัสผ่านกุญแจตรงกับกุญแจจริง | ถ้าไม่ตรง ผู้ใช้ทั้ง realm จะเชื่อมต่อไม่ได้ ให้ตรวจ SERVER_KEY_PASSWORD ใน site.conf |
@@ -2732,7 +2847,7 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 
 การเปลี่ยน CA มีผลกับอุปกรณ์ของผู้ใช้ที่ติดตั้ง CA เดิมไว้ ซึ่งจะใช้งานไม่ได้จนกว่าจะติดตั้ง CA ใหม่ จึงต้องวางแผนแจ้งผู้ใช้ล่วงหน้า ส่วนการต่ออายุใบรับรองเซิร์ฟเวอร์ภายใต้ CA เดิมไม่กระทบผู้ใช้
 
-ถ้า realm มีเซิร์ฟเวอร์หลายเครื่อง ต้องเปลี่ยนให้ตรงกันทุกเครื่อง ตามเหตุผลในหัวข้อ 3.4 สร้างไฟล์ Certificate ต่ออายุที่เครื่องใดก็ได้เพราะทุกเครื่องมีไดเร็กทอรี่ certs ครบ แล้วสำเนาทั้งไดเร็กทอรี่ certs ไปเครื่องอื่นด้วย tar แบบเดียวกับหัวข้อ 8.1.1 และรีสตาร์ตบริการทุกเครื่อง
+ถ้า realm มีเซิร์ฟเวอร์หลายเครื่อง ต้องเปลี่ยนให้ตรงกันทุกเครื่อง ตามเหตุผลในหัวข้อ 2.10 สร้างไฟล์ Certificate ต่ออายุที่เครื่องใดก็ได้เพราะทุกเครื่องมีไดเร็กทอรี่ certs ครบ แล้วสำเนาทั้งไดเร็กทอรี่ certs ไปเครื่องอื่นด้วย tar แบบเดียวกับหัวข้อ 8.1.1 และรีสตาร์ตบริการทุกเครื่อง
 
 ### 9.11 การเปลี่ยน secret
 

@@ -45,7 +45,7 @@ ALIGN_BODY = WD_ALIGN_PARAGRAPH.THAI_JUSTIFY
 SIZE_TH = Pt(16)
 SIZE_MONO = Pt(11)
 HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
-VERSION = "2026-12-15b"
+VERSION = "2026-12-15c"
 
 # ไฟล์ต้นทางรับจากบรรทัดคำสั่งได้ ไม่ส่งมาก็ใช้ manual.md เหมือนเดิม
 #   python3 build-docx.py
@@ -103,6 +103,8 @@ def add_para(doc, text, bold=False, mono=False, space_after=6, keep=False):
 
 NOTE_FILL = "EDF3F8"      # พื้นหลังอ่อน ๆ ของกรอบหมายเหตุ
 NOTE_LINE = "7F9DB9"      # สีเส้นกรอบ
+WARN_FILL = "FDF2E3"      # พื้นหลังของกรอบคำเตือน ใช้กับบรรทัดที่ขึ้นต้นด้วย >!
+WARN_LINE = "D9A441"      # สีเส้นกรอบคำเตือน
 
 def _shade(cell, fill):
     tcPr = cell._tc.get_or_add_tcPr()
@@ -124,15 +126,15 @@ def _box(cell, color):
         borders.append(e)
     tcPr.append(borders)
 
-def add_note(doc, paras):
+def add_note(doc, paras, warn=False):
     """กรอบหมายเหตุ ตีกรอบและใส่พื้นหลังอ่อน ไม่ใช้ไอคอน
 
     ทำเป็นตารางช่องเดียว เพราะเป็นวิธีที่ Word แสดงกรอบพร้อมพื้นหลัง
     ได้ตรงกันทุกรุ่น"""
     t = doc.add_table(rows=1, cols=1)
     c = t.rows[0].cells[0]
-    _shade(c, NOTE_FILL)
-    _box(c, NOTE_LINE)
+    _shade(c, WARN_FILL if warn else NOTE_FILL)
+    _box(c, WARN_LINE if warn else NOTE_LINE)
     first = True
     for md in paras:
         p = c.paragraphs[0] if first else c.add_paragraph()
@@ -332,9 +334,10 @@ while i < len(lines):
         continue
 
     if st_l.startswith(">"):
+        warn = st_l.startswith(">!")
         chunk = []
         while i < len(lines) and lines[i].strip().startswith(">"):
-            chunk.append(re.sub(r"^>\s?", "", lines[i].strip()))
+            chunk.append(re.sub(r"^>!?\s?", "", lines[i].strip()))
             i += 1
         paras, cur = [], []
         for c in chunk:
@@ -344,7 +347,7 @@ while i < len(lines):
                 paras.append(join_lines(cur)); cur = []
         if cur:
             paras.append(join_lines(cur))
-        add_note(doc, paras)
+        add_note(doc, paras, warn=warn)
         note_count += 1
         continue
 

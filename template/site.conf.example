@@ -56,9 +56,6 @@ PARENT_SECRET=
 # The generator enables the listen, home_server and client blocks of the
 # family you choose and disables the other family in every file, so the
 # whole configuration stays consistent.
-#
-# Note: when this template was built, IPv6 on nro2 was not yet in service.
-# If you choose ipv6, confirm its status with the eduroam-TH operators first.
 ADDRESS_FAMILY=ipv4
 
 #----------------------------------------------------------------------
@@ -96,12 +93,18 @@ CA_CN="UXX Wi-Fi Certificate Authority"
 # Leave empty to use radius.<REALM>, for example radius.uxx.ac.th
 SERVER_CN=
 
+# yes = script-generate creates the certificates when certs has none yet.
+#       Certificates that exist are never replaced.
+# no  = never create them. Use this on the second and later servers of a
+#       realm, which must use a copy of the certificates of the first one.
+CREATE_CERTS=yes
+
 # **Important when this realm has more than one server**
 # Every server of the realm must present the same certificate and the same
-# key. Do not run certs/bootstrap on each machine: that produces different
-# certificates. Create them on the first server, then copy the whole certs
-# directory to the others with tar, which keeps the file times, and use an
-# identical site.conf:
+# key. Do not create certificates on each machine: they would all differ.
+# Create them on the first server, then copy the whole certs directory to the
+# others with tar, which keeps the file times, and use the same site.conf with
+# CREATE_CERTS=no:
 #   ssh root@<first-server> "tar cf - -C /etc/freeradius/3.0 certs" | \
 #       tar xf - -C /etc/freeradius/3.0
 # Do not copy file by file with scp: certs/Makefile works from file times,
@@ -112,8 +115,9 @@ SERVER_CN=
 # 6. Status server secret
 #----------------------------------------------------------------------
 
-# May be left empty. The generator picks a random value the first time and
-# keeps it on later runs. Set a value here only if you want to choose it.
+# Leave it empty to keep the status server off. Set a value to turn it on,
+# for reading the statistics of this server. It listens on 127.0.0.1 only.
+# Generate one with:  openssl rand -hex 12
 STATUS_SECRET=
 
 #----------------------------------------------------------------------
@@ -125,9 +129,10 @@ STATUS_SECRET=
 # sql   = MySQL or MariaDB
 # nps   = Microsoft NPS
 #
-# The generator fills in the values and switches the account lookup to the
-# source you choose. For ldap and sql, installing the package and enabling the
-# module (the ln -s under mods-enabled) are still yours to do, see the manual.
+# The generator fills in the values, switches the account lookup to the source
+# you choose and enables its module. For ldap and sql, install the package
+# first (freeradius-ldap or freeradius-mysql): freeradius does not start when
+# a module is enabled without its package.
 # Changing back to another source works the same way.
 BACKEND=files
 

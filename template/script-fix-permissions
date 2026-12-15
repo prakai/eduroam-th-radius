@@ -26,6 +26,9 @@
 #   cd /etc/freeradius/3.0
 #   ./script-fix-permissions
 #
+# Each step ends with SUCCESS and the number of files and directories it
+# changed, UNCHANGED when everything was already right, or FAILED.
+#
 # --quiet prints errors only.
 #
 set -eu
@@ -42,6 +45,7 @@ say() { [ -n "$QUIET" ] || echo "$1"; }
 # example when testing against a copy.
 SELFDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 D="${1:-$SELFDIR}"
+D="${D%/}"
 
 if [ ! -d "$D" ]; then
 	echo "directory $D not found" >&2
@@ -53,23 +57,45 @@ if ! getent group freerad >/dev/null 2>&1; then
 	exit 1
 fi
 
+# step <what is shown> <command>
+# The command prints one line for each change (chown -c, chmod -c).
+step() {
+	title=$1
+	shift
+	if changes=$("$@"); then
+		n=$(printf %s "$changes" | grep -c '' || true)
+		if [ "$n" -eq 0 ]; then
+			say "$title  UNCHANGED"
+		else
+			say "$title  SUCCESS    $n changed"
+		fi
+	else
+		echo "$title  FAILED" >&2
+		exit 1
+	fi
+}
+
 say "Setting owner and permissions on $D"
 
 # Owner root, group freerad
-say "[1/5] owner root, group freerad    everything"
-chown -R root:freerad "$D"
+step "[1/5] owner  root:freerad   everything         " \
+	chown -Rc root:freerad "$D"
 
 # Directories 2750: root may write, group freerad may enter and list,
 # nobody else may enter. The setgid bit makes new files inherit group
 # freerad.
-say "[2/5] 2750  root writes             directories"
-find "$D" -type d -exec chmod 2750 {} +
+step "[2/5] 2750   root writes    directories        " \
+	find "$D" -type d -exec chmod -c 2750 {} +
 
 # Ordinary files 640: root may write, group freerad may read, nobody else.
 # Files carrying the owner execute bit (certs/bootstrap, the scripts in
-# this directory) are left alone so that they stay runnable.
-say "[3/5] 640   freeradius may read     configuration files"
-find "$D" -type f ! -perm -u+x -exec chmod 640 {} +
+# this directory) are left alone so that they stay runnable. The files of
+# steps 4 and 5 are left out, so that they are never open to the group.
+step "[3/5] 640    freerad reads  configuration files" \
+	find "$D" -type f ! -perm -u+x ! -path "$D/site.conf" \
+	! \( -path "$D/certs/*" ! -path "$D/certs/*/*" \
+	\( -name '*.key' -o -name '*.p12' -o -name 'passwords.mk' \) \) \
+	-exec chmod -c 640 {} +
 
 # site.conf is stricter than the rest: 600, readable by root only.
 #
@@ -79,10 +105,10 @@ find "$D" -type f ! -perm -u+x -exec chmod 640 {} +
 # script-generate does, and that runs as root. So there is no reason to
 # let the group read it.
 if [ -f "$D/site.conf" ]; then
-	say "[4/5] 600   root only               site.conf"
-	chmod 600 "$D/site.conf"
+	step "[4/5] 600    root only      site.conf          " \
+		chmod -c 600 "$D/site.conf"
 else
-	say "[4/5] skip                          site.conf, there is none"
+	say "[4/5] 600    root only      no site.conf         UNCHANGED"
 fi
 
 # Private keys and the key passwords under certs: 600, root only.
@@ -93,12 +119,12 @@ fi
 # certs/bootstrap. When a realm copies the whole certs directory to every
 # server, these sit on all of them, so keep them away from the daemon user.
 if [ -d "$D/certs" ]; then
-	say "[5/5] 600   root only               private keys and their passwords in certs"
-	find "$D/certs" -maxdepth 1 -type f \
+	step "[5/5] 600    root only      private keys       " \
+		find "$D/certs" -maxdepth 1 -type f \
 		\( -name '*.key' -o -name '*.p12' -o -name 'passwords.mk' \) \
-		-exec chmod 600 {} +
+		-exec chmod -c 600 {} +
 else
-	say "[5/5] skip                          certs, there is none"
+	say "[5/5] 600    root only      no certs             UNCHANGED"
 fi
 
 say ""

@@ -37,7 +37,7 @@ cd /etc/freeradius/3.0
 tar czf /root/freeradius-backup-$(date +%F-%H%M).tgz /etc/freeradius
 
 # ดาวน์โหลดและตรวจค่า sha256  เลขรุ่นคือวันที่ออกชุดคอนฟิก ดูได้ที่หน้า Releases
-VER=2026-12-15b
+VER=2026-12-15c
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
@@ -84,7 +84,8 @@ freeradius -XC
 จะล้มเหลวแบบสุ่ม ซึ่งเป็นอาการที่หาสาเหตุยากที่สุด
 
 **ถ้า realm ของคุณมีเซิร์ฟเวอร์มากกว่าหนึ่งเครื่อง ทุกเครื่องต้องใช้ใบรับรองใบเดียวกัน**
-ห้ามรัน `certs/bootstrap` แยกบนแต่ละเครื่อง เพราะอุปกรณ์ผู้ใช้จำใบรับรองที่เคยยอมรับไว้
+ห้ามสร้างใบรับรองแยกบนแต่ละเครื่อง เพราะอุปกรณ์ผู้ใช้จำใบรับรองที่เคยยอมรับไว้
+ตั้งแต่เครื่องที่สองให้สำเนา `certs` จากเครื่องแรกมาก่อน และตั้ง `CREATE_CERTS=no` ใน `site.conf`
 
 **`site.conf` มีความลับอยู่ข้างใน** ตั้งสิทธิ์ `600` และห้ามนำขึ้น git หรือที่เก็บร่วม
 ไฟล์ `.gitignore` ของ repository นี้กันไว้แล้ว แต่ให้ระวังที่เก็บอื่นด้วย

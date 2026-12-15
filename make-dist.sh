@@ -25,7 +25,7 @@ mkdir -p dist
 
 # ชุดคอนฟิก -- ไม่เก็บไฟล์ที่ตัวสร้างสร้างขึ้น และไม่เก็บความลับ
 tar czf "dist/${PREFIX}-freeradius-3-debian-eduroam.tar.gz" \
-	--owner=root --group=root --numeric-owner \
+	--owner=root:0 --group=root:0 --numeric-owner \
 	--no-recursion --exclude-vcs \
 	-C template \
 	$(cd template && find . -type f \
@@ -37,7 +37,7 @@ tar czf "dist/${PREFIX}-freeradius-3-debian-eduroam.tar.gz" \
 		| sed 's|^\./||' | sort)
 
 tar czf "dist/${PREFIX}-freeradius-test-tool.tar.gz" \
-	--owner=root --group=root --numeric-owner \
+	--owner=root:0 --group=root:0 --numeric-owner \
 	--no-recursion \
 	-C test-tool \
 	$(cd test-tool && find . -type f | sed 's|^\./||' | sort)

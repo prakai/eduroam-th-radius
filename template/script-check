@@ -5,7 +5,7 @@ script-check -- check an eduroam IdP before it goes into service, and
 again whenever something is wrong.
 
 What this replaces
-    The checklist at the end of chapter 2 of the manual, which used to be
+    The checklist for going into service in the manual, which used to be
     prose for a person to work through, and a scattering of separate test
     commands.
 
@@ -39,6 +39,9 @@ Usage
     ./script-check --local-secret SECRET  secret of the client used to test
     ./script-check --confdir DIR          configuration directory
     ./script-check --report PATH          where to write the report file
+    ./script-check --quiet                show only what failed or needs
+                                           attention. The report file is the
+                                           same.
 """
 
 import getpass
@@ -391,6 +394,28 @@ def check_family(cd, info):
             "requests will not reach the NRO, or its replies will not reach this machine")
 
 
+# -------------------------------------------------- files that belong to the site
+
+def check_proxy_local(cd):
+    """Only that the file exists and is included. What is in it is the site's."""
+    proxy = no_comment(read(os.path.join(cd, "proxy-eduroam.conf")) or "")
+    included = re.search(r"^\s*\$INCLUDE\s+\S*proxy-local\.conf", proxy, re.M)
+    local = read(os.path.join(cd, "proxy-local.conf"))
+    if included and local is None:
+        add("conf.proxy_local", FAIL, "proxy-local.conf is missing",
+            "proxy-eduroam.conf includes it. Run ./script-generate to create it.")
+    elif included:
+        add("conf.proxy_local", PASS, "proxy-local.conf is in use")
+    elif local and no_comment(local).strip():
+        add("conf.proxy_local", FAIL,
+            "proxy-local.conf has entries but is never read",
+            "proxy-eduroam.conf does not include it. Run ./script-generate.")
+    else:
+        add("conf.proxy_local", WARN,
+            "proxy-eduroam.conf does not include proxy-local.conf",
+            "It was generated from an older template. Run ./script-generate.")
+
+
 # ------------------------------------------------ accounts in the database
 
 def check_backend_sql(cd, site):
@@ -522,7 +547,8 @@ def check_access_log(cd, site, realm, info):
     if not cols:
         add("sql.access_table", FAIL,
             "table eduroam_access does not exist, or this account may not use it",
-            "create it and grant SELECT and INSERT on it, see manual 11.2")
+            "create it and grant SELECT and INSERT on it, see the manual,\n"
+            "the section on recording logins in the database")
     elif missing:
         add("sql.access_table", FAIL, "table eduroam_access has columns missing",
             ", ".join(missing))
@@ -844,6 +870,7 @@ def main():
 
     cd = opt("--confdir", "/etc/freeradius/3.0")
     do_network = "--network" in args
+    quiet = "--quiet" in args
     user = opt("--user")
     local_secret = opt("--local-secret", "testing123")
     report_path = opt("--report")
@@ -866,24 +893,47 @@ def main():
                 site[k.strip()] = v.strip().strip('"').strip("'")
 
     info = {}
-    check_template(cd, info)
-    check_syntax(cd, info)
     realm = detect_realm(cd, site)
-    check_realm_consistency(cd, realm, info)
-    check_operator_name(cd, realm)
-    check_nro_pool(cd)
-    check_nro_secret(cd, info)
-    check_family(cd, info)
-    check_backend_sql(cd, site)
-    check_access_log(cd, site, realm, info)
-    check_certs(cd, info)
-    check_security(cd, info)
-    check_nro_reachable(cd, local_secret, do_network)
-    check_eap(cd, user, password, local_secret)
+    steps = [
+        ("Template version", lambda: check_template(cd, info)),
+        ("Syntax, with freeradius -XC", lambda: check_syntax(cd, info)),
+        ("Realm is the same in every file",
+         lambda: check_realm_consistency(cd, realm, info)),
+        ("Operator-Name", lambda: check_operator_name(cd, realm)),
+        ("NRO server pool", lambda: check_nro_pool(cd)),
+        ("NRO secret is the same in every place", lambda: check_nro_secret(cd, info)),
+        ("Address family", lambda: check_family(cd, info)),
+        ("Sub-realm file", lambda: check_proxy_local(cd)),
+        ("Accounts in the database", lambda: check_backend_sql(cd, site)),
+        ("Access log", lambda: check_access_log(cd, site, realm, info)),
+        ("Certificates", lambda: check_certs(cd, info)),
+        ("Security before going into service", lambda: check_security(cd, info)),
+        ("Connection to the NRO",
+         lambda: check_nro_reachable(cd, local_secret, do_network)),
+        ("Login with a real account",
+         lambda: check_eap(cd, user, password, local_secret)),
+    ]
+    for n, (title, check) in enumerate(steps, 1):
+        before = len(results)
+        check()
+        if not quiet:
+            states = [r["status"] for r in results[before:]]
+            print("[%2d/%d] %-40s %s" % (n, len(steps), title, "  ".join(
+                "%s %d" % (st, states.count(st))
+                for st in (PASS, FAIL, WARN, SKIP) if st in states)), flush=True)
+    if not quiet:
+        print("")
 
     mode = "local and network" if do_network else "local only"
     text, counts = build_report(info, mode)
-    print(text)
+    if quiet:
+        for r in results:
+            if r["status"] in (FAIL, WARN):
+                print("%s  %-26s %s" % (r["status"], r["id"], r["msg"]))
+        print("Summary   PASS %d   FAIL %d   WARN %d   SKIP %d"
+              % (counts[PASS], counts[FAIL], counts[WARN], counts[SKIP]))
+    else:
+        print(text)
 
     if not report_path:
         stamp = time.strftime("%Y%m%d-%H%M%S")

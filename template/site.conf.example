@@ -164,7 +164,8 @@ NPS_SECRET=
 # mysql = one row per authentication in the table eduroam_access
 #
 # Independent of BACKEND: it works with accounts in files, LDAP, SQL or NPS.
-# Create the table and install freeradius-mysql first, see manual 11.2, and
+# Create the table and install freeradius-mysql first (see the manual, the
+# section on recording logins in the database), and
 # fill in the four SQL_ values above. Use the same setting on every server of
 # the realm, or the statistics will be incomplete.
 ACCESS_LOG=none

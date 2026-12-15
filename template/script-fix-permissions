@@ -26,7 +26,16 @@
 #   cd /etc/freeradius/3.0
 #   ./script-fix-permissions
 #
+# --quiet prints errors only.
+#
 set -eu
+
+QUIET=
+if [ "${1:-}" = "--quiet" ]; then
+	QUIET=1
+	shift
+fi
+say() { [ -n "$QUIET" ] || echo "$1"; }
 
 # Default to the directory this script lives in, which is always the
 # configuration directory. Pass another path as the first argument, for
@@ -44,17 +53,22 @@ if ! getent group freerad >/dev/null 2>&1; then
 	exit 1
 fi
 
+say "Setting owner and permissions on $D"
+
 # Owner root, group freerad
+say "[1/5] owner root, group freerad    everything"
 chown -R root:freerad "$D"
 
 # Directories 2750: root may write, group freerad may enter and list,
 # nobody else may enter. The setgid bit makes new files inherit group
 # freerad.
+say "[2/5] 2750  root writes             directories"
 find "$D" -type d -exec chmod 2750 {} +
 
 # Ordinary files 640: root may write, group freerad may read, nobody else.
 # Files carrying the owner execute bit (certs/bootstrap, the scripts in
 # this directory) are left alone so that they stay runnable.
+say "[3/5] 640   freeradius may read     configuration files"
 find "$D" -type f ! -perm -u+x -exec chmod 640 {} +
 
 # site.conf is stricter than the rest: 600, readable by root only.
@@ -65,7 +79,10 @@ find "$D" -type f ! -perm -u+x -exec chmod 640 {} +
 # script-generate does, and that runs as root. So there is no reason to
 # let the group read it.
 if [ -f "$D/site.conf" ]; then
+	say "[4/5] 600   root only               site.conf"
 	chmod 600 "$D/site.conf"
+else
+	say "[4/5] skip                          site.conf, there is none"
 fi
 
 # Private keys and the key passwords under certs: 600, root only.
@@ -76,10 +93,13 @@ fi
 # certs/bootstrap. When a realm copies the whole certs directory to every
 # server, these sit on all of them, so keep them away from the daemon user.
 if [ -d "$D/certs" ]; then
+	say "[5/5] 600   root only               private keys and their passwords in certs"
 	find "$D/certs" -maxdepth 1 -type f \
 		\( -name '*.key' -o -name '*.p12' -o -name 'passwords.mk' \) \
 		-exec chmod 600 {} +
+else
+	say "[5/5] skip                          certs, there is none"
 fi
 
-echo "permissions on $D are set"
-echo "next: freeradius -XC"
+say ""
+say "Next step:  freeradius -XC"

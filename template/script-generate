@@ -38,7 +38,15 @@ Usage
 Options
     --dry-run   list the files that would be written, without writing them
     --force     overwrite files that were found to be edited by hand
+    --quiet     print only warnings, errors and files edited by hand
     --confdir   configuration directory (default /etc/freeradius/3.0)
+
+What the words in the output mean
+    write   the file was written
+    same    the file already holds exactly this, so it was not touched
+    keep    the file belongs to your site, never overwritten
+    skip    does not apply to the values you chose
+    edit    changed by hand after it was generated, so it was left alone
 """
 
 import hashlib
@@ -71,7 +79,8 @@ ACCESS_NONE = """\
 #  Access logging to the database is disabled.
 #
 #  To enable it:
-#    1. create the eduroam_access table (see manual 11.2)
+#    1. create the eduroam_access table (see the manual,
+#       the section on recording logins in the database)
 #    2. set ACCESS_LOG=mysql in site.conf
 #    3. fill in SQL_SERVER, SQL_LOGIN, SQL_PASSWORD and SQL_DB in site.conf
 #       (these are needed even when BACKEND is not sql)
@@ -145,7 +154,7 @@ if (&Tmp-String-3) {
 # post-auth block of queries-eduroam.conf when ACCESS_LOG=mysql
 ACCESS_QUERY = """\
 post-auth {
-	#  Written by script-generate for ACCESS_LOG=mysql (manual 11.2).
+	#  Written by script-generate for ACCESS_LOG=mysql.
 	#  Never add a password column here. With PAP it would hold the real
 	#  password of the user.
 	query = "\\
@@ -171,6 +180,7 @@ HEADER_LINES = 3
 errors = []
 warnings = []
 notes = []
+quiet = False
 
 
 def body_hash(body):
@@ -495,15 +505,15 @@ def access_conf(v):
             .replace("@REALM_RE@", esc_dots(v["REALM"])))
 
 
-def patch_file(path, new, text, what, dry_run):
+def patch_file(path, new, text, dry_run):
     """Write new over path when it differs from text. Returns the state."""
     if new == text:
-        return "unchanged"
+        return "same"
     if not dry_run:
         backup(path)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(new)
-    return what
+    return "write"
 
 
 def patch_access_query(path, dry_run):
@@ -523,7 +533,7 @@ def patch_access_query(path, dry_run):
         fail("%s should have exactly one post-auth block, found %d"
              % (path, hits))
         return None
-    return patch_file(path, new, text, "post-auth block written", dry_run)
+    return patch_file(path, new, text, dry_run)
 
 
 def enable_sql_lookup(path, dry_run):
@@ -538,16 +548,16 @@ def enable_sql_lookup(path, dry_run):
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
     if re.search(r"^[ \t]*sql-eduroam\b", text, re.M):
-        return "unchanged"
+        return "same"
     new, hits = re.subn(
         r"^[ \t]*#sql-eduroam \{\n(?:[ \t]*#[ \t].*\n)*[ \t]*#\}$",
         lambda m: re.sub(r"^([ \t]*)#", r"\1", m.group(0), flags=re.M),
         text, flags=re.M)
     if hits != 1:
         fail("%s should have exactly one commented-out sql-eduroam block, found "
-             "%d. Add the call by hand, see manual chapter 8" % (path, hits))
+             "%d. Add the call by hand, see the manual, the chapter on MySQL" % (path, hits))
         return None
-    return patch_file(path, new, text, "sql-eduroam enabled", dry_run)
+    return patch_file(path, new, text, dry_run)
 
 
 def set_sql_user_name(path, with_realm, dry_run):
@@ -565,10 +575,10 @@ def set_sql_user_name(path, with_realm, dry_run):
     if len(found) != 1 or found[0] not in SQL_USER_NAME.values():
         warn("sql_user_name in %s was changed by hand, so SQL_USER_WITH_REALM "
              "has no effect" % path)
-        return "unchanged"
+        return "same"
     line = 'sql_user_name = "%s"' % SQL_USER_NAME[with_realm]
     return patch_file(path, pattern.sub(lambda m: line, text), text,
-                      "sql_user_name set", dry_run)
+                      dry_run)
 
 
 def enable_sql_module(dry_run):
@@ -576,10 +586,10 @@ def enable_sql_module(dry_run):
     up accounts in the database is a separate call in eduroam-inner-tunnel."""
     link = os.path.join("mods-enabled", "sql-eduroam")
     if os.path.lexists(link):
-        return "unchanged"
+        return "same"
     if not dry_run:
         os.symlink("../mods-available/sql-eduroam", link)
-    return "enabled"
+    return "write"
 
 
 # ---------------------------------------------------------- certificate files
@@ -641,10 +651,12 @@ def patch_cert_cnf(path, v, key_password, common_name, dry_run):
     # Write only on a real change. certs/Makefile rebuilds from file times
     # (ca.key ca.pem: ca.cnf), so touching an unchanged .cnf would make the
     # next certs/bootstrap issue a new CA and server certificate.
-    if not dry_run and new != "\n".join(lines):
+    if new == "\n".join(lines):
+        return "same"
+    if not dry_run:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(new)
-    return new
+    return "write"
 
 
 def patch_server_san(path, name, dry_run):
@@ -691,18 +703,174 @@ def patch_server_san(path, name, dry_run):
     # Write only on a real change. certs/Makefile rebuilds from file times
     # (ca.key ca.pem: ca.cnf), so touching an unchanged .cnf would make the
     # next certs/bootstrap issue a new CA and server certificate.
-    if not dry_run and new != "\n".join(lines):
+    if new == "\n".join(lines):
+        return "same"
+    if not dry_run:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(new)
-    return new
+    return "write"
+
+
+# ------------------------------------------------------------------ output
+
+def say(text=""):
+    """Progress output, silenced by --quiet. Never print a secret here."""
+    if not quiet:
+        print(text)
+
+
+def step(n, title):
+    say("\n[%d/6] %s" % (n, title))
+
+
+def row(state, name, why=""):
+    say(("      %-5s  %-38s %s" % (state, name, why)).rstrip())
+
+
+def stop(message):
+    """Print what was collected and exit. Shown with --quiet as well."""
+    print("\n%s\n" % message)
+    for e in errors:
+        print("  ERROR    %s" % e)
+    for w in warnings:
+        print("  WARNING  %s" % w)
+    sys.exit(1)
+
+
+def show_settings(v):
+    """Step 1. Repeat the values that were read, so a value typed into the
+    wrong field is noticed here and not when users fail to log in."""
+    get = lambda key, default="": v.get(key) or default or "(empty)"
+    role, backend = get("ROLE", "main"), get("BACKEND")
+    say("      realm           %s, role %s, %s"
+        % (get("REALM"), role, get("ADDRESS_FAMILY")))
+    if role == "sub":
+        say("      main realm      %s at %s" % (get("PARENT_REALM"), get("PARENT_IP")))
+    say("      accounts from   %s" % backend)
+    if backend == "ldap":
+        say("      LDAP            %s, base %s" % (get("LDAP_SERVER"), get("LDAP_BASEDN")))
+    if backend == "sql" or v.get("ACCESS_LOG") == "mysql":
+        say("      database        %s at %s, login %s"
+            % (get("SQL_DB"), get("SQL_SERVER"), get("SQL_LOGIN")))
+    if backend == "nps":
+        say("      NPS             %s" % get("NPS_IP"))
+    say("      access log      %s" % get("ACCESS_LOG", "none"))
+    say("      certificate     %s, server name %s"
+        % (get("ORG_NAME"), v.get("SERVER_CN")
+           or "radius." + (v.get("REALM") or "<realm>")))
+
+
+def show_checked(v):
+    """Step 2. Name what was checked, and what was not and why."""
+    role, backend = v.get("ROLE", "main"), v["BACKEND"]
+    sql = backend == "sql" or v.get("ACCESS_LOG") == "mysql"
+    row("ok", "REALM, ADDRESS_FAMILY, BACKEND")
+    row("ok", "CA_KEY_PASSWORD, SERVER_KEY_PASSWORD", "set")
+    for used, keys, why in (
+            (role == "main", "NRO_SECRET", "role is %s" % role),
+            (role == "sub", "PARENT_*", "role is %s" % role),
+            (backend == "ldap", "LDAP_*", "BACKEND is %s" % backend),
+            (sql, "SQL_*", "BACKEND is %s and the access log is off" % backend),
+            (backend == "nps", "NPS_*", "BACKEND is %s" % backend)):
+        if used:
+            row("ok", keys, "set")
+        else:
+            row("skip", keys, "not needed, " + why)
+    for w in warnings:
+        say("      warn   %s" % w)
+
+
+def describe(dst, v):
+    """One short phrase on what a file holds, shown beside its name."""
+    role, backend = v.get("ROLE", "main"), v["BACKEND"]
+    access = v.get("ACCESS_LOG", "none")
+    unused = "not in use, BACKEND is %s" % backend
+    return {
+        "proxy-eduroam.conf": "realm and NRO servers with their secret"
+        if role == "main" else "realm and main realm server with its secret",
+        "clients-eduroam.conf": "NRO servers with their secret"
+        if role == "main" else "main realm server with its secret",
+        "eduroam": "realm tests, listen on %s, Operator-Name" % v["ADDRESS_FAMILY"],
+        "eduroam-realm-checks.conf": "refuse malformed and unsuitable realms",
+        "eap-eduroam": "server key password",
+        "eduroam-status": "status server secret",
+        "ldap-eduroam": "LDAP connection" if backend == "ldap" else unused,
+        "sql-eduroam": "database connection"
+        if backend == "sql" or access == "mysql" else unused,
+        "eduroam-access.conf": "access log is off" if access != "mysql"
+        else "access log to the database",
+    }.get(os.path.basename(dst), "")
 
 
 # -------------------------------------------------------------------- main
 
+# Files that belong to the site. Created when missing, then never written
+# again, not even with --force.
+SITE_FILES = [
+    ("proxy-local.conf", "servers of your sub-realms"),
+    ("clients-local.conf", "your own network devices"),
+    (os.path.join("mods-config", "files-eduroam", "authorize"),
+     "accounts in a file"),
+]
+
+
+def create_site_file(dst, v, dry_run):
+    if os.path.exists(dst):
+        return "keep"
+    src = os.path.join("template-pristine", dst)
+    if not os.path.exists(src):
+        warn("source %s not found, so %s was not created" % (src, dst))
+        return "skip"
+    if not dry_run:
+        with open(src, encoding="utf-8") as fh:
+            text = fh.read()
+        if v.get("ROLE", "main") == "main":
+            text = apply_realm(text, v)     # the commented-out examples
+        os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
+        with open(dst, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    return "write"
+
+
+def next_steps(v):
+    """Commands still to be run, in order. Leaves out what is already done."""
+    backend = v["BACKEND"]
+    access_log = v.get("ACCESS_LOG", "none") == "mysql"
+    todo = []
+    if backend == "sql" or access_log:
+        todo.append("apt-get install freeradius-mysql     (if not installed yet)")
+    if access_log:
+        todo.append("Create the eduroam_access table if it does not exist, and set\n"
+                    "ACCESS_LOG=mysql on every server of this realm")
+    if backend == "ldap" or (backend == "sql" and not access_log):
+        name = "%s-eduroam" % backend
+        if not os.path.lexists(os.path.join("mods-enabled", name)):
+            todo.append("(cd mods-enabled && ln -s ../mods-available/%s)" % name)
+    if backend == "ldap":
+        todo.append("Put the LDAP CA certificate at certs/ldap-ca.pem, and call\n"
+                    "ldap-eduroam in sites-available/eduroam-inner-tunnel")
+    elif backend == "nps":
+        todo.append("Uncomment the nps home_server, home_server_pool and realm blocks\n"
+                    "in proxy-eduroam.conf, then switch Proxy-To-Realm in\n"
+                    "sites-available/eduroam. Both change the structure, so the\n"
+                    "generator leaves them to you")
+    elif backend == "files":
+        todo.append("Set a test user in mods-config/files-eduroam/authorize, and\n"
+                    "remove it before going into service")
+    if not os.path.exists(os.path.join("certs", "server.pem")):
+        todo.append("Create the certificates in certs. With more than one server,\n"
+                    "create them once and copy the whole certs directory with tar")
+    todo.append("./script-fix-permissions")
+    todo.append("freeradius -XC     must end with  Configuration appears to be OK")
+    return todo
+
+
 def main():
+    global quiet
     args = sys.argv[1:]
     dry_run = "--dry-run" in args
     force = "--force" in args
+    quiet = "--quiet" in args
     confdir = "/etc/freeradius/3.0"
     for i, a in enumerate(args):
         if a == "--confdir" and i + 1 < len(args):
@@ -714,16 +882,25 @@ def main():
         sys.exit(1)
 
     os.chdir(confdir)
-    v = read_site_conf("site.conf")
-    validate(v)
+    version = ""
+    if os.path.exists("VERSION"):
+        with open("VERSION", encoding="utf-8") as fh:
+            m = re.search(r"^TEMPLATE_VERSION=(\S+)", fh.read(), re.M)
+            version = m.group(1) if m else ""
+    say(("eduroam configuration generator " + version).rstrip())
+    if dry_run:
+        say("--dry-run: nothing is written, the list shows what would happen")
 
+    step(1, "Reading site.conf")
+    v = read_site_conf("site.conf")
+    show_settings(v)
+
+    step(2, "Checking the values you filled in")
+    validate(v)
     if errors:
-        print("site.conf has errors. No file was written.\n")
-        for e in errors:
-            print("  ERROR    %s" % e)
-        for w in warnings:
-            print("  WARNING  %s" % w)
-        sys.exit(1)
+        stop("site.conf has errors. No file was written.")
+    show_checked(v)
+    shown = len(warnings)       # already on screen, unless --quiet
 
     role = v.get("ROLE", "main")
     family = v["ADDRESS_FAMILY"]
@@ -766,7 +943,10 @@ def main():
     ]
     access_log = v.get("ACCESS_LOG", "none") == "mysql"
 
-    planned = []
+    # Decide first, write afterwards: step 3 reports on every file before
+    # step 4 changes any of them.
+    step(3, "Checking whether a generated file was edited by hand")
+    results = []                # (dst, text to write, or None when unchanged)
     hand_edited = []
 
     for src, dst in jobs:
@@ -807,8 +987,6 @@ def main():
                 # a database used only for statistics is down
                 text = set_key(text, "start", "0")
 
-        new_text = add_header(text, src)
-
         if os.path.exists(dst):
             with open(dst, encoding="utf-8") as fh:
                 current = fh.read()
@@ -827,16 +1005,34 @@ def main():
                     hand_edited.append(dst)
                     continue
                 if old_body == text:
-                    planned.append((dst, "unchanged"))
+                    results.append((dst, None))
                     continue
+        results.append((dst, add_header(text, src)))
 
-        planned.append((dst, "written"))
-        if not dry_run:
+    for dst in hand_edited:
+        row("edit", dst, "changed by hand, left alone")
+    row("ok", "%d files" % len(results), "safe to write")
+
+    step(4, "Writing configuration files")
+    count = {}
+
+    def done(state, name, why=""):
+        count[state] = count.get(state, 0) + 1
+        row(state, name, why)
+
+    for dst, text in results:
+        if text is not None and not dry_run:
             if os.path.exists(dst):
                 backup(dst)
             os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
             with open(dst, "w", encoding="utf-8") as fh:
-                fh.write(new_text)
+                fh.write(text)
+        done("same" if text is None else "write", dst, describe(dst, v))
+
+    for dst, why in SITE_FILES:
+        state = create_site_file(dst, v, dry_run)
+        done(state, dst, why + (", yours, never overwritten"
+                                if state == "keep" else ""))
 
     queries = os.path.join("mods-config", "sql", "main", "mysql",
                            "queries-eduroam.conf")
@@ -846,121 +1042,95 @@ def main():
     # not affected by a hand edit elsewhere.
     tunnel = os.path.join("sites-available", "eduroam-inner-tunnel")
     if v["BACKEND"] == "sql":
-        planned.append((tunnel, enable_sql_lookup(tunnel, dry_run)))
+        state = enable_sql_lookup(tunnel, dry_run)
+        if state:
+            done(state, tunnel, "look up accounts with sql-eduroam")
         if "SQL_USER_WITH_REALM" in v:
-            planned.append((queries, set_sql_user_name(
-                queries, v["SQL_USER_WITH_REALM"], dry_run)))
+            state = set_sql_user_name(queries, v["SQL_USER_WITH_REALM"], dry_run)
+            if state:
+                done(state, os.path.basename(queries),
+                     "account names %s the realm" % (
+                         "with" if v["SQL_USER_WITH_REALM"] == "yes" else "without"))
         if errors:
-            for e in errors:
-                print("  ERROR    %s" % e)
-            sys.exit(1)
+            stop("The change to BACKEND=sql is not complete.")
     elif os.path.exists(tunnel):
         with open(tunnel, encoding="utf-8") as fh:
             if re.search(r"^[ \t]*sql-eduroam\b", fh.read(), re.M):
-                notes.append("%s still looks up accounts with sql-eduroam "
-                             "although BACKEND is %s. Comment that block out "
-                             "if it is no longer wanted." % (tunnel, v["BACKEND"]))
+                warn("%s still looks up accounts with sql-eduroam although "
+                     "BACKEND is %s. Comment that block out if it is no "
+                     "longer wanted." % (tunnel, v["BACKEND"]))
 
     if hand_edited:
-        for dst, state in planned:
-            print("  %-48s %s" % (dst, state))
-        for w in warnings:
-            print("  WARNING  %s" % w)
-        print("")
-        print("The files below were edited by hand and no longer match what")
-        print("the generator wrote. They were left alone so that your changes")
-        print("are not lost.\n")
+        print("\nStopped before step 5. These files were changed by hand, so they")
+        print("were left alone and may not match site.conf:\n")
         for f in hand_edited:
             print("  %s" % f)
-        print("\nTo overwrite them, move your changes into site.conf or into")
-        print("clients-local.conf, then run again with  ./script-generate --force")
+        print("\nTo let the generator write them again, move your changes into")
+        print("site.conf, clients-local.conf or proxy-local.conf, then run")
+        print("./script-generate --force")
+        for w in warnings[0 if quiet else shown:]:
+            print("\n  WARNING  %s" % w)
         sys.exit(1)
 
     # Access log to the database
     if access_log:
         state = patch_access_query(queries, dry_run)
         if errors:
-            for e in errors:
-                print("  ERROR    %s" % e)
-            sys.exit(1)
-        planned.append((queries, state))
-        planned.append((link, enable_sql_module(dry_run)))
+            stop("The change to ACCESS_LOG=mysql is not complete.")
+        done(state, os.path.basename(queries), "the query that records one row per login")
+        done(enable_sql_module(dry_run), link, "load the database module")
     elif v["BACKEND"] != "sql" and os.path.lexists(link):
-        notes.append("mods-enabled/sql-eduroam is enabled but neither BACKEND "
-                     "nor ACCESS_LOG uses it. Remove the link if it is no "
-                     "longer needed:  rm mods-enabled/sql-eduroam")
+        warn("mods-enabled/sql-eduroam is enabled but neither BACKEND "
+             "nor ACCESS_LOG uses it. Remove the link if it is no "
+             "longer needed:  rm mods-enabled/sql-eduroam")
 
-    # Certificate files
-    certs = os.path.join(confdir, "certs")
+    step(5, "Writing certificate settings")
+    certs = "certs"
     if os.path.isdir(certs):
-        patch_cert_cnf(os.path.join(certs, "ca.cnf"), v,
-                       v["CA_KEY_PASSWORD"], v.get("CA_CN", ""), dry_run)
         server_name = v.get("SERVER_CN") or "radius." + v["REALM"]
-        patch_cert_cnf(os.path.join(certs, "server.cnf"), v,
-                       v["SERVER_KEY_PASSWORD"], server_name, dry_run)
-        patch_server_san(os.path.join(certs, "xpextensions"), server_name,
-                         dry_run)
-        patch_cert_cnf(os.path.join(certs, "client.cnf"), v,
-                       v["SERVER_KEY_PASSWORD"], v.get("ORG_EMAIL", ""), dry_run)
+        for state, name, why in (
+                (patch_cert_cnf(os.path.join(certs, "ca.cnf"), v,
+                                v["CA_KEY_PASSWORD"], v.get("CA_CN", ""), dry_run),
+                 "certs/ca.cnf", "name of your CA"),
+                (patch_cert_cnf(os.path.join(certs, "server.cnf"), v,
+                                v["SERVER_KEY_PASSWORD"], server_name, dry_run),
+                 "certs/server.cnf", "common name " + server_name),
+                (patch_server_san(os.path.join(certs, "xpextensions"),
+                                  server_name, dry_run),
+                 "certs/xpextensions", "subjectAltName " + server_name),
+                (patch_cert_cnf(os.path.join(certs, "client.cnf"), v,
+                                v["SERVER_KEY_PASSWORD"], v.get("ORG_EMAIL", ""),
+                                dry_run),
+                 "certs/client.cnf", "test client certificate")):
+            done(state or "skip", name, why)
         if os.path.exists(os.path.join(certs, "server.pem")):
-            notes.append("Certificates already exist under certs. Changing a "
-                         "value in site.conf does not change a certificate "
-                         "that has been issued. To make the certificates match "
-                         "the new values, create them again yourself.")
+            notes.append("The certificates in certs already exist. Changing a "
+                         "value in site.conf does not change them. If they must "
+                         "carry the new values, create them again yourself.")
     else:
         warn("certs directory not found, certificate values not set")
 
-    # Report
-    print("eduroam configuration generator -- realm %s, role %s, %s"
-          % (v["REALM"], role, family))
-    if dry_run:
-        print("--dry-run: no file was actually written")
-    print("")
-    for dst, state in planned:
-        print("  %-48s %s" % (dst, state))
-    if os.path.isdir(certs):
-        print("  %-48s %s" % ("certs/*.cnf, xpextensions",
-                              "values set"))
+    step(6, "Finished")
+    written = count.get("write", 0)
+    say("      %d %s, %d left as they were"
+        % (written, "would be written" if dry_run else "written",
+           sum(count.values()) - written))
+    if written and not dry_run:
+        say("      copies of replaced files: /root/freeradius-template-backup")
 
-    if warnings:
+    late = warnings[0 if quiet else shown:]
+    if late:
         print("\nWarnings")
-        for w in warnings:
+        for w in late:
             print("  - %s" % w)
     if notes:
-        print("\nNotes")
+        say("\nNotes")
         for n in notes:
-            print("  - %s" % n)
+            say("  - %s" % n)
 
-    print("\nSteps you still have to do yourself")
-    print("  1. ./script-fix-permissions")
-    print("  2. freeradius -XC   must report Configuration appears to be OK")
-    backend = v.get("BACKEND")
-    if backend == "sql":
-        print("     Do step 3 first, or it reports that sql-eduroam is not found")
-    if backend == "ldap":
-        print("  3. Enable the module:")
-        print("       cd mods-enabled && ln -s ../mods-available/ldap-eduroam")
-        print("     Put the LDAP CA certificate at certs/ldap-ca.pem")
-        print("     Call ldap-eduroam in sites-available/eduroam-inner-tunnel")
-    elif backend == "sql":
-        print("  3. Install the freeradius-mysql package and enable the module:")
-        print("       cd mods-enabled && ln -s ../mods-available/sql-eduroam")
-    elif backend == "nps":
-        print("  3. Uncomment the nps home_server, home_server_pool and realm")
-        print("     blocks in proxy-eduroam.conf, then switch Proxy-To-Realm")
-        print("     in sites-available/eduroam as described in the manual.")
-        print("     Both change the structure, so the generator leaves them")
-        print("     to you.")
-    else:
-        print("  3. Add a test user to mods-config/files-eduroam/authorize")
-        print("     and **remove it before going into service**")
-    print("  4. Create the certificates under certs as described in the manual.")
-    print("     If this realm has more than one server, create them once and")
-    print("     copy the whole certs directory to the other servers with tar.")
-    if access_log:
-        print("  5. ACCESS_LOG=mysql needs the freeradius-mysql package and the")
-        print("     eduroam_access table. See manual 11.2. Set the same value on")
-        print("     every server of this realm.")
+    say("\nNext steps")
+    for n, text in enumerate(next_steps(v), 1):
+        say("  %d. %s" % (n, text.replace("\n", "\n     ")))
 
 
 if __name__ == "__main__":

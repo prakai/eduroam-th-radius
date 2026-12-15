@@ -565,6 +565,35 @@ def patch_file(path, new, text, dry_run):
     return "write"
 
 
+def set_radiusd_includes(path, dry_run):
+    """Add the two $INCLUDE lines that make freeradius read the eduroam files.
+
+    Lines are inserted, the rest of the file is never touched: radiusd.conf
+    belongs to the Debian package, and its security section protects against
+    Blast-RADIUS. When the place is not certain this stops, it does not guess.
+    """
+    if not os.path.exists(path):
+        fail("%s not found. Install the freeradius package first" % path)
+        return None
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    include = r"^[ \t]*\$INCLUDE[ \t]+(?:\$\{\w+\}/)?%s[ \t]*(?:#.*)?$"
+    new = text
+    for name in ("proxy", "clients"):
+        if re.search(include % (name + r"-eduroam\.conf"), new, re.M):
+            continue
+        line = "$INCLUDE %s-eduroam.conf" % name
+        new, hits = re.subn(include % (name + r"\.conf"),
+                            lambda m: m.group(0) + "\n#  eduroam\n" + line,
+                            new, flags=re.M)
+        if hits != 1:
+            fail("%s should have exactly one line  $INCLUDE %s.conf, found %d. "
+                 "Add this line by hand right after it:  %s"
+                 % (path, name, hits, line))
+            return None
+    return patch_file(path, new, text, dry_run)
+
+
 def patch_access_query(path, dry_run):
     """Replace the post-auth block of queries-eduroam.conf.
 
@@ -1107,8 +1136,9 @@ def main():
                     continue
         results.append((dst, add_header(text, src)))
 
+    set_radiusd_includes("radiusd.conf", dry_run=True)      # only to check it
     if errors:
-        stop("The change to BACKEND=nps is not complete. No file was written.")
+        stop("The configuration cannot be completed. No file was written.")
     for dst, _, _, _ in hand_edited:
         row("edit", dst, "changed by hand, left alone")
     row("ok", "%d files" % len(results), "safe to write")
@@ -1128,6 +1158,9 @@ def main():
             with open(dst, "w", encoding="utf-8") as fh:
                 fh.write(text)
         done("same" if text is None else "write", dst, describe(dst, v))
+
+    done(set_radiusd_includes("radiusd.conf", dry_run), "radiusd.conf",
+         "two $INCLUDE lines for eduroam")
 
     for dst, why in SITE_FILES:
         state = create_site_file(dst, v, dry_run)

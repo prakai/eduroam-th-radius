@@ -173,7 +173,7 @@ apt install eapoltest -y
 
 cd /etc/freeradius/3.0
 
-VER=2026-12-15a
+VER=2026-12-15b
 wget https://github.com/prakai/eduroam-th-radius/releases/download/$VER/$VER-freeradius-test-tool.tar.gz
 
 tar vxfz $VER-freeradius-test-tool.tar.gz
@@ -188,15 +188,15 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 ```
 cd /etc/freeradius/3.0
 
-VER=2026-12-15a
+VER=2026-12-15b
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
 
 sha256sum -c SHA256SUMS
 --------
-2026-12-15a-freeradius-3-debian-eduroam.tar.gz: OK
-2026-12-15a-freeradius-test-tool.tar.gz: OK
+2026-12-15b-freeradius-3-debian-eduroam.tar.gz: OK
+2026-12-15b-freeradius-test-tool.tar.gz: OK
 ```
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่
@@ -239,60 +239,7 @@ tar vxfz $VER-freeradius-3-debian-eduroam.tar.gz
    - `mods-available/sql-eduroam`
    - `mods-config/sql/main/mysql/queries-eduroam.conf`
 
-### 2.7 แก้ไขไฟล์ radiusd.conf
-
-เพิ่มเฉพาะสองบรรทัด $INCLUDE ตามตัวอย่าง ห้ามนำไฟล์ radiusd.conf จากที่อื่นมาทับ เพราะ radiusd.conf ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS
-
-```
-cd /etc/freeradius/3.0
-```
-
-```
-nano radiusd.conf
---------
-# Change some configurations in radiusd.conf as show below
-
-# PROXY CONFIGURATION
-#
-proxy_requests  = yes
-$INCLUDE proxy.conf
-#  eduroam
-$INCLUDE proxy-eduroam.conf
-
-...
-
-# CLIENTS CONFIGURATION
-#
-$INCLUDE clients.conf
-#  eduroam
-$INCLUDE clients-eduroam.conf
-```
-
-### 2.8 สำเนาไฟล์สำหรับการเป็นผู้ให้บริการหลัก (Main Realm) ของสถาบัน
-
-เลือกใช้ไฟล์สำหรับ Main Realm
-
-```
-cd /etc/freeradius/3.0
-```
-
-```
-cp proxy-eduroam-main.conf  proxy-eduroam.conf
-cp clients-eduroam-main.conf  clients-eduroam.conf
-cp sites-available/eduroam-main  sites-available/eduroam
-```
-
-สามไฟล์ต่อไปนี้เป็นไฟล์ของสถาบัน `./script-generate` สร้างให้เองเมื่อยังไม่มี ผู้ที่ไม่ใช้ตัวสร้างต้องคัดลอกเอง ตัวเลือก `-n` กันไม่ให้ทับของเดิมที่กรอกไว้แล้ว
-
-```
-cp -n template-pristine/proxy-local.conf  .
-cp -n template-pristine/clients-local.conf  .
-cp -n template-pristine/mods-config/files-eduroam/authorize  mods-config/files-eduroam/
-```
-
-## 3. ติดตั้งให้ใช้งานกับบัญชีผู้ใช้แบบไฟล์
-
-### 3.1 กรอกค่าของสถาบันด้วยไฟล์เดียว
+### 2.7 กรอกค่าของสถาบันด้วยไฟล์เดียว
 
 ชุดคอนฟิกนี้มีไฟล์ที่ต้องใส่ค่าของสถาบันอยู่หลายไฟล์ และค่าเดียวกันต้องใส่ซ้ำในหลายไฟล์ เช่น ชื่อ realm ของสถาบัน หรือ shared secret ที่ใช้กับ eduroam-TH ถ้ากรอกด้วยมือทีละไฟล์ ความผิดพลาดที่พบบ่อยที่สุดคือกรอกไม่ครบทุกไฟล์ หรือกรอกครบแต่ค่าไม่ตรงกัน
 
@@ -300,6 +247,7 @@ cp -n template-pristine/mods-config/files-eduroam/authorize  mods-config/files-e
 
 ชุดคอนฟิกนี้จึงมีไฟล์ site.conf ไว้ให้กรอกค่าของสถาบันที่เดียว แล้วใช้สคริปต์ script-generate นำค่าที่กรอกไว้ไปเติมให้ครบทุกไฟล์ที่ต้องใช้ ได้แก่
 
+- radiusd.conf สำหรับให้ freeradius อ่านไฟล์ของ eduroam (เพิ่มเฉพาะสองบรรทัด)
 - proxy-eduroam.conf และ clients-eduroam.conf สำหรับการเชื่อมต่อกับ eduroam-TH
 - sites-available/eduroam และ sites-available/eduroam-status สำหรับการให้บริการ
 - eduroam-realm-checks.conf สำหรับการคัดกรองบัญชีผู้ใช้
@@ -333,7 +281,17 @@ nano site.conf
 
 site.conf เป็นไฟล์ของสถาบัน เมื่ออัปเกรดชุดคอนฟิกเป็นรุ่นใหม่ ไฟล์นี้จะไม่ถูกทับ จึงไม่ต้องกรอกค่าใหม่ทั้งหมดทุกครั้งที่อัปเกรด
 
-หากต้องการกรอกเองทุกไฟล์โดยไม่ใช้สคริปต์ ให้ข้ามหัวข้อ 3.1 และ 3.2 ไปทำตามหัวข้อ 3.9 และ 4.4 แทน แต่ **ห้ามใช้สองวิธีสลับกันบนเครื่องเดียวกัน**
+หากต้องการกรอกเองทุกไฟล์โดยไม่ใช้สคริปต์ ให้ข้ามหัวข้อ 2.8 แล้วสำเนาไฟล์ต้นแบบด้วยคำสั่งต่อไปนี้ เพิ่มบรรทัด `$INCLUDE` ใน `radiusd.conf` ตามตัวอย่างในหัวข้อ 2.9 และกรอกค่าตามหัวข้อ 3.8 และ 4.4 แต่ **ห้ามใช้สองวิธีสลับกันบนเครื่องเดียวกัน**
+
+```
+cp proxy-eduroam-main.conf  proxy-eduroam.conf
+cp clients-eduroam-main.conf  clients-eduroam.conf
+cp sites-available/eduroam-main  sites-available/eduroam
+
+cp -n template-pristine/proxy-local.conf  .
+cp -n template-pristine/clients-local.conf  .
+cp -n template-pristine/mods-config/files-eduroam/authorize  mods-config/files-eduroam/
+```
 
 ชุดสคริปต์ในไดเร็กทอรี่คอนฟิกเรียกใช้ได้โดยตรงโดยไม่ต้องนำหน้าด้วย python3 หรือ bash หากเครื่องใดเมานต์ /etc ด้วยตัวเลือก noexec จนเรียก ./script-generate ไม่ได้ ให้ใช้ python3 script-generate แทน ซึ่งทำงานได้เหมือนกัน
 
@@ -348,7 +306,7 @@ site.conf เป็นไฟล์ของสถาบัน เมื่ออ
 
 ขณะจัดทำคู่มือฉบับนี้ IPv6 ของ nro2 ยังใช้งานไม่ได้ ถ้าเลือก ipv6 ให้ยืนยันสถานะกับผู้ดูแล eduroam-TH ก่อน
 
-> **หมายเหตุ** หัวข้อ 3.9 และ 4.4 พาเปิดไฟล์ที่ ./script-generate เติมค่าให้แล้ว ถ้าใช้ตัวสร้าง ให้เปิดเพื่อ **ตรวจสอบผลของตัวสร้าง** ว่าค่าที่เติมมาตรงกับของสถาบันจริง ไม่ต้องกรอกค่าที่ตัวสร้างเติมมาแล้วซ้ำอีก
+> **หมายเหตุ** หัวข้อ 3.8 และ 4.4 พาเปิดไฟล์ที่ ./script-generate เติมค่าให้แล้ว ถ้าใช้ตัวสร้าง ให้เปิดเพื่อ **ตรวจสอบผลของตัวสร้าง** ว่าค่าที่เติมมาตรงกับของสถาบันจริง ไม่ต้องกรอกค่าที่ตัวสร้างเติมมาแล้วซ้ำอีก
 >
 > ถ้าไม่ได้ใช้ตัวสร้าง สองหัวข้อนี้คือจุดที่ต้องกรอกค่าของสถาบันเองทีละไฟล์
 >
@@ -359,7 +317,7 @@ site.conf เป็นไฟล์ของสถาบัน เมื่ออ
 
 ไม่ต้องทำอะไร เว้น STATUS_SECRET ใน site.conf ว่างไว้ ./script-generate จะสุ่มให้ครั้งแรกและคงค่าเดิมเมื่อรันซ้ำ รหัสนี้ใช้เฉพาะขอสถิติที่ 127.0.0.1 (หัวข้อ 9.7) แต่ละเครื่องจึงใช้ค่าต่างกันได้ ไม่ต้องสำเนาข้ามเครื่อง (ถ้ากรอกเองโดยไม่ใช้สคริปต์ ให้แทน CHANGE-ME-STATUS-SECRET ใน sites-available/eduroam-status ด้วยค่าจาก openssl rand -hex 16)
 
-### 3.2 สร้างไฟล์คุณสมบัติด้วย script-generate
+### 2.8 สร้างไฟล์คุณสมบัติด้วย script-generate
 เมื่อกรอก `site.conf` เรียบร้อยแล้ว ให้ตัวสร้างนำค่าที่กรอกไปเติมในไฟล์คุณสมบัติให้ทั้งหมด ไม่ต้องไล่แก้ทีละไฟล์
 
 ```
@@ -393,7 +351,8 @@ eduroam configuration generator <version>
       write  proxy-eduroam.conf        realm and NRO servers
       write  clients-eduroam.conf      NRO servers with their secret
       write  sites-available/eduroam   realm tests, listen on ipv4
-      keep   proxy-local.conf          yours, never overwritten
+      write  radiusd.conf              two $INCLUDE lines for eduroam
+      write  proxy-local.conf          servers of your sub-realms
       ...
 
 [5/6] Writing certificate settings
@@ -401,7 +360,7 @@ eduroam configuration generator <version>
       ...
 
 [6/6] Finished
-      13 written, 4 left as they were
+      17 written, 1 left as they were
 
 Next steps
   1. Set a test user in mods-config/files-eduroam/authorize, and
@@ -439,7 +398,61 @@ Next steps
 
 ตัวสร้างรันซ้ำได้เสมอ และจะรันซ้ำอีกหลายครั้งในบทต่อ ๆ ไปเมื่อเปลี่ยนค่าใน `site.conf`
 
-### 3.3 ยกเลิกไซต์เดิม และเปิดใช้ไซต์ใหม่
+### 2.9 เปิดไฟล์เพื่อทบทวนผลของตัวสร้าง
+
+ถึงตรงนี้ตัวสร้างทำงานเสร็จแล้ว ขั้นตอนนี้คือการเปิดไฟล์ดูว่าตัวสร้างเขียนอะไรให้บ้าง ไม่ต้องแก้อะไรถ้าค่าถูกต้อง
+
+**ไฟล์ `radiusd.conf`** ตัวสร้างเพิ่มบรรทัด `$INCLUDE` ให้สองจุด จุดหนึ่งในส่วนพร็อกซีและอีกจุดหนึ่งในส่วนไคลเอนต์ เปิดดูว่าตรงตามนี้
+
+```
+nano radiusd.conf
+--------
+# PROXY CONFIGURATION
+#
+proxy_requests  = yes
+$INCLUDE proxy.conf
+#  eduroam
+$INCLUDE proxy-eduroam.conf
+
+...
+
+# CLIENTS CONFIGURATION
+#
+$INCLUDE clients.conf
+#  eduroam
+$INCLUDE clients-eduroam.conf
+```
+
+ตัวสร้างเพิ่มเฉพาะสองบรรทัดนี้ ไม่ได้นำไฟล์จากที่อื่นมาทับ เพราะ `radiusd.conf` ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS ซึ่งต้องคงไว้
+
+> **ข้อควรรู้** `radiusd.conf` เป็นไฟล์คอนฟิกของแพคเกจ เมื่ออัพเกรดแพคเกจ freeradius ในอนาคต `apt` จะถามว่าจะเก็บไฟล์ที่แก้ไว้หรือใช้ของใหม่ ให้ตอบว่าเก็บของเดิม แล้วรัน `./script-generate` อีกครั้งเพื่อให้แน่ใจว่าสองบรรทัดนั้นยังอยู่
+
+**ไฟล์ตามบทบาทของเครื่อง** ตัวสร้างเลือกไฟล์ต้นแบบตามค่า `ROLE` ให้เองแล้ว คือ `proxy-eduroam.conf` · `clients-eduroam.conf` และ `sites-available/eduroam` จึงไม่ต้องสำเนาไฟล์ `-main` หรือ `-sub` ด้วยมือ และ **ห้ามสำเนาทับหลังรันตัวสร้าง** เพราะจะได้ไฟล์ต้นแบบเปล่าที่ยังไม่มีค่าของสถาบัน
+
+**ไฟล์ของสถาบันสามไฟล์** คือ `proxy-local.conf` · `clients-local.conf` และ `mods-config/files-eduroam/authorize` ตัวสร้างสร้างให้เมื่อยังไม่มี แล้วไม่เขียนทับอีกเลย จึงแก้ไขได้ตามต้องการและจะไม่หายเมื่อรันตัวสร้างซ้ำหรืออัปเกรดชุดคอนฟิก
+
+ส่วนไฟล์ที่เหลือที่ตัวสร้างเขียนให้ จะทบทวนอีกครั้งในหัวข้อ 3.8 เมื่อระบบทำงานได้แล้ว
+
+## 3. ติดตั้งให้ใช้งานกับบัญชีผู้ใช้แบบไฟล์
+
+### 3.1 ทบทวนค่าใน site.conf สำหรับบัญชีผู้ใช้แบบไฟล์
+
+ชุดคอนฟิกตั้งต้นมาด้วย `BACKEND=files` อยู่แล้ว จึงไม่ต้องแก้อะไรถ้าจะใช้บัญชีผู้ใช้แบบไฟล์ ขั้นตอนนี้เป็นการทบทวนว่าค่าที่กรอกไว้ในหัวข้อ 2.7 ถูกต้อง ก่อนจะเปิดใช้ไซต์และโมดูลในหัวข้อถัดไป
+
+```
+grep -E "^(ROLE|REALM|ADDRESS_FAMILY|BACKEND)=" site.conf
+--------
+ROLE=main
+REALM=uxx.ac.th
+ADDRESS_FAMILY=ipv4
+BACKEND=files
+```
+
+บัญชีผู้ใช้แบบไฟล์ใช้สำหรับการติดตั้งและการทดสอบเท่านั้น ไม่เหมาะกับการใช้งานจริงที่มีผู้ใช้จำนวนมาก เมื่อระบบทำงานได้ครบแล้วจึงค่อยเปลี่ยนไปใช้แหล่งบัญชีจากระบบภายนอกตามบทที่ 5 ถึง 7
+
+การเปลี่ยนแหล่งบัญชีในภายหลังทำได้โดยแก้ค่า `BACKEND` แล้วรันตัวสร้างซ้ำ ไม่ต้องติดตั้งใหม่
+
+### 3.2 ยกเลิกไซต์เดิม และเปิดใช้ไซต์ใหม่
 
 ```
 cd /etc/freeradius/3.0/sites-enabled
@@ -454,7 +467,7 @@ ln -s ../sites-available/eduroam-status
 cd ..
 ```
 
-### 3.4 เปิดใช้โมดูล eap-eduroam และ files-eduroam
+### 3.3 เปิดใช้โมดูล eap-eduroam และ files-eduroam
 
 ```
 cd /etc/freeradius/3.0/mods-enabled
@@ -466,7 +479,7 @@ ln -s ../mods-available/files-eduroam
 cd ..
 ```
 
-### 3.5 สร้างไฟล์ Certificate
+### 3.4 สร้างไฟล์ Certificate
 
 ถ้า realm ของสถาบันมีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง ทุกเครื่องต้องใช้ใบรับรองใบเดียวกันและกุญแจเดียวกัน ห้ามรัน bash bootstrap แยกบนแต่ละเครื่อง เพราะจะได้ใบที่ต่างกัน ให้สร้างบนเครื่องแรก แล้วสำเนาทั้งไดเร็กทอรี่ certs ไปเครื่องที่เหลือ พร้อมใช้ site.conf ที่มีค่าเหมือนกัน ขั้นตอนเต็มอยู่ในหัวข้อ 8.1 realm ที่มีเซิร์ฟเวอร์ RADIUS มากกว่าหนึ่งเครื่อง
 
@@ -589,7 +602,7 @@ private_key_password = <KEY-PASSWORD>
 
 > **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
-### 3.6 เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
+### 3.5 เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
 
 ```
 cd /etc/freeradius/3.0
@@ -617,7 +630,7 @@ Configuration appears to be OK
 เหตุที่ไม่ใช้ chown -Rh freerad:freerad แบบคู่มือฉบับก่อน เพราะคำสั่งนั้นทำให้ไฟล์เป็นของผู้ใช้ freerad ซึ่งเป็นผู้ใช้ที่ตัวเดมอนลดสิทธิ์ลงไปรัน เท่ากับเดมอนแก้คอนฟิกและกุญแจของตัวเองได้ และเพราะ chown ไม่เปลี่ยนสิทธิ์ ไฟล์จึงยังเป็น 644 คือผู้ใช้ทุกคนบนเครื่องอ่าน shared secret รหัสผ่านกุญแจ และรหัสผ่านฐานข้อมูลได้ เดมอนต้องการเพียงสิทธิ์อ่านไฟล์ในไดเร็กทอรี่นี้ ส่วนที่เดมอนต้องเขียนคือ /var/log/freeradius และ /var/run/freeradius ซึ่งอยู่นอกไดเร็กทอรี่คอนฟิก
 
 
-### 3.7 ทดสอบการทำงานแบบพื้นฐาน
+### 3.6 ทดสอบการทำงานแบบพื้นฐาน
 
 บัญชีผู้ใช้สำหรับการทดสอบอยู่ในไฟล์ `mods-config/files-eduroam/authorize` ซึ่งเป็นไฟล์ของสถาบัน ตัวสร้างสร้างให้ครั้งแรกแล้วไม่เขียนทับอีก
 
@@ -664,7 +677,7 @@ RADIUS message: code=2 (Access-Accept) identifier=8 length=187
 
 ตัวเลือก -A กำหนด outer identity เป็น anonymous@uxx.ac.th ถ้าไม่ใส่ ใน freeradius -X จะเห็นข้อความ WARNING: Outer and inner identities are the same. User privacy is compromised. ซึ่งไม่ใช่ข้อผิดพลาด แต่แสดงว่าชื่อจริงของผู้ใช้ถูกส่งผ่านทุกเครื่องระหว่างทางโดยไม่เข้ารหัส ควรแนะนำผู้ใช้ให้ตั้ง outer identity เป็น anonymous@<realm>
 
-### 3.8 ลงทะเบียนอุปกรณ์เครือข่ายของสถาบัน
+### 3.7 ลงทะเบียนอุปกรณ์เครือข่ายของสถาบัน
 
 เพิ่ม IP address หรือเครือข่ายของ Anonymous Access Point
 
@@ -713,7 +726,7 @@ client 192.168.0.0/24 {
 สิ่งที่ต้องทำที่ฝั่ง RADIUS server ก่อนไปตั้งค่าอุปกรณ์ คือลงทะเบียนอุปกรณ์ในไฟล์ clients-local.conf ตามหัวข้อนี้ แล้วจดค่าสามอย่างไว้ใช้ที่ฝั่งอุปกรณ์ คือหมายเลขไอพีของ RADIUS server · shared secret ที่ตั้งไว้ · และพอร์ต 1812 กับ 1813
 
 
-### 3.9 สิ่งที่ต้องตรวจสอบและทบทวน หรือหากต้องการปรับแต่งด้วยตนเอง
+### 3.8 สิ่งที่ต้องตรวจสอบและทบทวน หรือหากต้องการปรับแต่งด้วยตนเอง
 
 ปรับแก้ในไฟล์เฉพาะจุดที่ต้องแก้ไข
 
@@ -798,7 +811,7 @@ pre-proxy {
 
 > **หลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
 
-### 3.10 ทางเลือกของแหล่งบัญชีผู้ใช้
+### 3.9 ทางเลือกของแหล่งบัญชีผู้ใช้
 
 บทที่ 5 ถึง 7 เป็นทางเลือก เลือกแหล่งบัญชีที่ตรงกับสถาบัน ความต่างของแต่ละแบบสรุปได้ดังนี้ สองช่อง sites-available ตัวสร้างปรับให้ตามค่า `BACKEND` แล้ว ผู้ติดตั้งทำเฉพาะช่อง mods-enabled และช่องแพคเกจ
 
@@ -2005,10 +2018,10 @@ freeradius -XC
 
 | หัวข้อ | ไฟล์ที่ต้องสำเนา |
 |---|---|
-| 3.1 กรอกค่าของสถาบันด้วยไฟล์เดียว | `site.conf` แล้วรัน `./script-generate` ที่เครื่องปลายทาง |
-| 3.5 สร้างไฟล์ Certificate | ไดเร็กทอรี่ `certs` ทั้งไดเร็กทอรี่ ด้วย `tar` และ `mods-available/eap-eduroam` |
-| 3.8 ลงทะเบียนอุปกรณ์เครือข่ายของสถาบัน | `clients-local.conf` |
-| 3.9 สิ่งที่ต้องตรวจสอบและทบทวน | `proxy-eduroam.conf` และ `sites-available/eduroam` |
+| 2.7 กรอกค่าของสถาบันด้วยไฟล์เดียว | `site.conf` แล้วรัน `./script-generate` ที่เครื่องปลายทาง |
+| 3.4 สร้างไฟล์ Certificate | ไดเร็กทอรี่ `certs` ทั้งไดเร็กทอรี่ ด้วย `tar` และ `mods-available/eap-eduroam` |
+| 3.7 ลงทะเบียนอุปกรณ์เครือข่ายของสถาบัน | `clients-local.conf` |
+| 3.8 สิ่งที่ต้องตรวจสอบและทบทวน | `proxy-eduroam.conf` และ `sites-available/eduroam` |
 | 4.4 สิ่งที่ต้องตรวจสอบและทบทวน | `proxy-eduroam.conf` และ `clients-eduroam.conf` |
 | 5.8 สิ่งที่ต้องตรวจสอบและทบทวน | `sites-available/eduroam-inner-tunnel` · `mods-available/ldap-eduroam` · `certs/ldap-ca.pem` |
 | 6.7 สิ่งที่ต้องตรวจสอบและทบทวน | `sites-available/eduroam-inner-tunnel` · `mods-available/sql-eduroam` · `mods-config/sql/main/mysql/queries-eduroam.conf` |
@@ -2036,11 +2049,11 @@ ls -l /etc/freeradius/3.0/certs
 
 แตกชุดคอนฟิกลง /etc/freeradius/3.0 ด้วยไฟล์ .tar.gz **ไฟล์เดียวกับที่ใช้ที่ radius1** แล้วทำตามคู่มือเหมือนเดิม ยกเว้นสองหัวข้อที่เปลี่ยนไปดังนี้
 
-**แทนหัวข้อ 3.1 กรอกค่าของสถาบันด้วยไฟล์เดียว** ไม่ต้องกรอก site.conf ใหม่ ให้สำเนาจาก radius1 มาทั้งไฟล์
+**แทนหัวข้อ 2.7 กรอกค่าของสถาบันด้วยไฟล์เดียว** ไม่ต้องกรอก site.conf ใหม่ ให้สำเนาจาก radius1 มาทั้งไฟล์
 
 ไฟล์ site.conf ไม่มีค่าใดที่ผูกกับตัวเครื่อง ไม่มีที่อยู่ไอพีของตัวเองและไม่มีชื่อโฮสต์ จึงใช้ไฟล์เดียวกันได้ทุกเครื่องของ realm
 
-**แทนหัวข้อ 3.5 สร้างไฟล์ Certificate** ห้ามรัน bash bootstrap ที่ radius2 ให้สำเนาใบรับรองจาก radius1 มาแทน
+**แทนหัวข้อ 3.4 สร้างไฟล์ Certificate** ห้ามรัน bash bootstrap ที่ radius2 ให้สำเนาใบรับรองจาก radius1 มาแทน
 
 ```
 # on radius2
@@ -2101,7 +2114,7 @@ cat /etc/freeradius/3.0/VERSION
 
 ### 8.2 การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูลเพื่อทำสถิติ
 
-หัวข้อนี้ไม่เกี่ยวกับการเลือกแหล่งบัญชีผู้ใช้ในหัวข้อ 3.10 และบทที่ 5 ถึง 7 เปิดใช้ได้ไม่ว่าบัญชีผู้ใช้จะอยู่ในไฟล์ LDAP MySQL หรือ Microsoft NPS และไม่ได้มาแทนการบันทึกลงไฟล์ในหัวข้อ 9.5 ซึ่งยังทำงานอยู่เสมอ
+หัวข้อนี้ไม่เกี่ยวกับการเลือกแหล่งบัญชีผู้ใช้ในหัวข้อ 3.9 และบทที่ 5 ถึง 7 เปิดใช้ได้ไม่ว่าบัญชีผู้ใช้จะอยู่ในไฟล์ LDAP MySQL หรือ Microsoft NPS และไม่ได้มาแทนการบันทึกลงไฟล์ในหัวข้อ 9.5 ซึ่งยังทำงานอยู่เสมอ
 
 การบันทึกสองแบบนี้ทำคนละหน้าที่ ไฟล์ detail เก็บทุกแอตทริบิวต์ของทุกคำขอ เหมาะกับการไล่ปัญหาและการสืบหาผู้ใช้ที่ใช้งานไม่เหมาะสม แต่ไฟล์ใหญ่และค้นยาก ส่วนตารางในฐานข้อมูลเก็บเฉพาะช่องที่ใช้ทำสถิติ จึงเล็ก ค้นได้ด้วยคำสั่ง SQL และเก็บย้อนหลังได้นานโดยไม่เปลืองพื้นที่
 
@@ -2204,7 +2217,7 @@ systemctl restart freeradius
 
 #### 8.2.4 ตรวจว่าบันทึกจริง
 
-ยิงทดสอบหนึ่งครั้งตามหัวข้อ 3.7 ทั้งแบบรหัสผ่านถูกและรหัสผ่านผิด แล้วตรวจ
+ยิงทดสอบหนึ่งครั้งตามหัวข้อ 3.6 ทั้งแบบรหัสผ่านถูกและรหัสผ่านผิด แล้วตรวจ
 
 ```
 ./script-check
@@ -2675,6 +2688,7 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 |---|---|---|
 | tmpl.version | รุ่นของชุดคอนฟิกที่ติดตั้งอยู่ | ไม่พบไฟล์ VERSION ให้ติดตั้งชุดคอนฟิกใหม่ให้ครบ |
 | conf.syntax | ไวยากรณ์คอนฟิกด้วย freeradius -XC | อ่านข้อความที่ -XC แจ้ง แล้วแก้ไฟล์ตามที่ระบุ |
+| conf.radiusd_include | radiusd.conf มีบรรทัด $INCLUDE ของ eduroam ครบทั้งสองบรรทัด ถ้าขาด freeradius จะไม่อ่านไฟล์ของ eduroam โดยที่ freeradius -XC ยังผ่าน | รัน ./script-generate ใหม่ |
 | conf.realm.consistent | realm ของสถาบันตรงกันครบทุกจุดในคอนฟิก | แก้ค่าที่ site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.realm.certs | อีเมลในไฟล์ใบรับรองลงท้ายด้วย realm ของสถาบัน | แก้ ORG_EMAIL ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.operator_name | Operator-Name เป็นเลข 1 ติดกับ realm | แก้ค่าที่ site.conf แล้วรัน ./script-generate ใหม่ |
@@ -2694,7 +2708,7 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 | sql.access_query | คำสั่งบันทึกไม่มีรหัสผ่านของผู้ใช้ | รัน ./script-generate ใหม่ ห้ามเพิ่มคอลัมน์รหัสผ่านเอง |
 | sql.access_table | ตาราง eduroam_access มีอยู่และครบ | สร้างตารางและให้สิทธิ์ตามหัวข้อ 8.2.1 |
 | sql.access_rows | จำนวนแถวและเวลาของแถวล่าสุด | เป็นข้อมูลประกอบ ไม่มีเกณฑ์ตก |
-| cert.present | มีไฟล์ใบรับรองของเซิร์ฟเวอร์ | สร้างใบรับรองตามหัวข้อ 3.5 สร้างไฟล์ Certificate |
+| cert.present | มีไฟล์ใบรับรองของเซิร์ฟเวอร์ | สร้างใบรับรองตามหัวข้อ 3.4 สร้างไฟล์ Certificate |
 | cert.expiry | วันหมดอายุของใบรับรอง | เหลือไม่ถึง 60 วันให้เตรียมออกใบใหม่ หมดอายุแล้วผู้ใช้ทั้ง realm จะเชื่อมต่อไม่ได้ |
 | cert.chain | ใบรับรองเซิร์ฟเวอร์ออกโดย CA ที่ตั้งไว้ | สร้างใบรับรองใหม่ทั้งชุดจาก CA เดียวกัน |
 | cert.key.password | รหัสผ่านกุญแจตรงกับกุญแจจริง | ถ้าไม่ตรง ผู้ใช้ทั้ง realm จะเชื่อมต่อไม่ได้ ให้ตรวจ SERVER_KEY_PASSWORD ใน site.conf |
@@ -2718,7 +2732,7 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 
 การเปลี่ยน CA มีผลกับอุปกรณ์ของผู้ใช้ที่ติดตั้ง CA เดิมไว้ ซึ่งจะใช้งานไม่ได้จนกว่าจะติดตั้ง CA ใหม่ จึงต้องวางแผนแจ้งผู้ใช้ล่วงหน้า ส่วนการต่ออายุใบรับรองเซิร์ฟเวอร์ภายใต้ CA เดิมไม่กระทบผู้ใช้
 
-ถ้า realm มีเซิร์ฟเวอร์หลายเครื่อง ต้องเปลี่ยนให้ตรงกันทุกเครื่อง ตามเหตุผลในหัวข้อ 3.5 สร้างไฟล์ Certificate ต่ออายุที่เครื่องใดก็ได้เพราะทุกเครื่องมีไดเร็กทอรี่ certs ครบ แล้วสำเนาทั้งไดเร็กทอรี่ certs ไปเครื่องอื่นด้วย tar แบบเดียวกับหัวข้อ 8.1.1 และรีสตาร์ตบริการทุกเครื่อง
+ถ้า realm มีเซิร์ฟเวอร์หลายเครื่อง ต้องเปลี่ยนให้ตรงกันทุกเครื่อง ตามเหตุผลในหัวข้อ 3.4 สร้างไฟล์ Certificate ต่ออายุที่เครื่องใดก็ได้เพราะทุกเครื่องมีไดเร็กทอรี่ certs ครบ แล้วสำเนาทั้งไดเร็กทอรี่ certs ไปเครื่องอื่นด้วย tar แบบเดียวกับหัวข้อ 8.1.1 และรีสตาร์ตบริการทุกเครื่อง
 
 ### 9.11 การเปลี่ยน secret
 

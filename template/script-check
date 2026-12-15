@@ -522,6 +522,21 @@ def check_family(cd, info, sub):
 
 # -------------------------------------------------- files that belong to the site
 
+def check_radiusd_include(cd):
+    """Without these two lines freeradius never reads the eduroam files."""
+    conf = no_comment(read(os.path.join(cd, "radiusd.conf")) or "")
+    missing = [n for n in ("proxy-eduroam.conf", "clients-eduroam.conf")
+               if not re.search(r"^\s*\$INCLUDE\s+(?:\$\{\w+\}/)?%s\s*$"
+                                % re.escape(n), conf, re.M)]
+    if missing:
+        add("conf.radiusd_include", FAIL,
+            "radiusd.conf does not include " + " and ".join(missing),
+            "freeradius never reads it. Run ./script-generate to add the line.")
+    else:
+        add("conf.radiusd_include", PASS,
+            "radiusd.conf includes both eduroam files")
+
+
 def check_proxy_local(cd):
     """Only that the file exists and is included. What is in it is the site's."""
     proxy = no_comment(read(os.path.join(cd, "proxy-eduroam.conf")) or "")
@@ -1066,6 +1081,7 @@ def main():
     steps = [
         ("Template version", lambda: check_template(cd, info)),
         ("Syntax, with freeradius -XC", lambda: check_syntax(cd, info)),
+        ("Eduroam files are included", lambda: check_radiusd_include(cd)),
         ("Realm is the same in every file",
          lambda: check_realm_consistency(cd, realm, info, sub)),
         ("Operator-Name", lambda: check_operator_name(cd, realm)),

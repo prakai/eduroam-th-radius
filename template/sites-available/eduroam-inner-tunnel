@@ -151,13 +151,26 @@ post-auth {
 	Post-Auth-Type REJECT {
 		attr_filter.access_reject
 
+		#
+		#  Log rejects too. The main body of post-auth does not run for
+		#  an Access-Reject, so without this line the reply-detail file
+		#  records accepted requests only.
+		reply_log
+
 		update outer.session-state {
 			&Module-Failure-Message := &request:Module-Failure-Message
+			&Tmp-String-2 := &request:User-Name
 		}
 	}
 
 	update outer.reply {
 		User-Name = "%{request:User-Name}"
+	}
+
+	#
+	#  Inner user name for eduroam-access.conf, here and in REJECT above.
+	update outer.session-state {
+		&Tmp-String-2 := &request:User-Name
 	}
 
 }

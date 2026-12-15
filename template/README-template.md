@@ -1,6 +1,6 @@
 # ชุดคอนฟิกต้นแบบ freeradius 3 สำหรับ eduroam บน Debian
 
-รุ่น `2026-12-14` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
+รุ่น `2026-12-15` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
 
 ---
 
@@ -65,7 +65,7 @@ freeradius -XC
 ตัวสร้างต้องใช้ `python3` ซึ่งติดตั้งได้ด้วย `apt install python3 -y`
 
 **สิ่งที่ตัวสร้างไม่ทำให้ เพราะเป็นการเปลี่ยนโครงสร้าง ไม่ใช่การกรอกค่า**
-การทำ symlink ใน `sites-enabled` และ `mods-enabled` · การเรียกโมดูล `ldap-eduroam`
+การทำ symlink ใน `sites-enabled` และ `mods-enabled` (ยกเว้น `sql-eduroam` ซึ่งตัวสร้างเปิดให้เมื่อ `ACCESS_LOG=mysql`) · การเรียกโมดูล `ldap-eduroam`
 หรือ `sql-eduroam` ใน `eduroam-inner-tunnel` · การเปิดบล็อก NPS และสลับ `Proxy-To-Realm` ·
 การสร้างใบรับรองในไดเร็กทอรี่ `certs` ทั้งสี่อย่างนี้ทำตามคู่มือ
 
@@ -93,7 +93,8 @@ freeradius -XC
 | กลุ่ม | ตรวจอะไร |
 |---|---|
 | `tmpl.*` | รุ่นของชุดคอนฟิก |
-| `conf.*` | ไวยากรณ์ · realm ตรงกันครบ 5 จุด · `Operator-Name` · nro1 กับ nro2 ครบคู่ · ชนิด pool · `Load-Balance-Key` · secret ตรงกัน 4 จุด · ตระกูลที่อยู่สอดคล้อง |
+| `conf.*` | ไวยากรณ์ · realm ตรงกันครบ 5 จุด · `Operator-Name` · nro1 กับ nro2 ครบคู่ · ชนิด pool · `Load-Balance-Key` · secret ตรงกัน 4 จุด · ตระกูลที่อยู่สอดคล้อง · การเก็บบันทึกลงฐานข้อมูลเรียกครบสองจุดและไม่ซ้ำ |
+| `sql.*` | ตาราง `eduroam_access` ครบ · คำสั่งบันทึก**ไม่มีรหัสผ่าน** · จำนวนแถวและเวลาล่าสุด (เฉพาะเมื่อ `ACCESS_LOG=mysql`) |
 | `cert.*` | มีใบรับรอง · วันหมดอายุ · ออกโดย CA ที่ตั้งไว้ · **รหัสผ่านกุญแจถอดกุญแจจริงได้** |
 | `sec.*` | ลบผู้ใช้ทดสอบแล้ว · ไม่มี client ที่ใช้ secret ตัวอย่าง · สิทธิ์ของกุญแจ · สิทธิ์ของ `site.conf` |
 | `nro.*` | nro1 และ nro2 ตอบ Status-Server (ต้องใช้ `--network`) |
@@ -147,6 +148,8 @@ secret ตรงกับที่ออกให้หรือไม่ โด
 | `sites-available/eduroam-status` | template | ทับ |
 | `eduroam-realm-checks.conf` | template | ทับ |
 | `eduroam-mon-checks.conf` | template | ทับ |
+| `eduroam-access.conf` | template (ตัวสร้างเขียนทั้งไฟล์) | ทับ แล้วรัน `./script-generate` ซ้ำ |
+| `mods-config/sql/main/mysql/queries-eduroam.conf` | template (ตัวสร้างเขียนเฉพาะบล็อก `post-auth` เมื่อ `ACCESS_LOG=mysql`) | ทับ แล้วรัน `./script-generate` ซ้ำ |
 | `mods-available/eap-eduroam` | template | ทับ |
 | `mods-available/files-eduroam`, `ldap-eduroam`, `sql-eduroam` | template | ทับ |
 | `script-fix-permissions` | template | ทับ |
@@ -184,13 +187,13 @@ secret ตรงกับที่ออกให้หรือไม่ โด
 
 | ค่า | ปรากฏที่ |
 |---|---|
-| **realm ของสถาบัน** | `proxy-eduroam.conf` บล็อก `realm` และ `realm ~.` · `sites-available/eduroam` เงื่อนไข `&Realm ==` และ regex `/\.---\.---$/` ของ sub-realm และ `Operator-Name` · `eduroam-realm-checks.conf` regex กั้นหมวดที่ 3 · `certs/ca.cnf` `server.cnf` `client.cnf` ช่อง emailAddress และ commonName |
+| **realm ของสถาบัน** | `proxy-eduroam.conf` บล็อก `realm` และ `realm ~.` · `sites-available/eduroam` เงื่อนไข `&Realm ==` และ regex `/\.---\.---$/` ของ sub-realm และ `Operator-Name` · `eduroam-realm-checks.conf` regex กั้นหมวดที่ 3 · `eduroam-access.conf` regex ของ realm (เฉพาะเมื่อ `ACCESS_LOG=mysql`) · `certs/ca.cnf` `server.cnf` `client.cnf` ช่อง emailAddress และ commonName |
 | **`Operator-Name`** | `sites-available/eduroam` ส่วน `pre-proxy` · ต้องเป็นเลข `1` ตามด้วย realm ไม่มีจุดหรือเว้นวรรคคั่น |
-| **regex ของ sub-realm** | `sites-available/eduroam` และ `eduroam-realm-checks.conf` · **ต้องใส่ `\` หน้าจุดทุกตัว** |
+| **regex ของ sub-realm** | `sites-available/eduroam`, `eduroam-realm-checks.conf` และ `eduroam-access.conf` · **ต้องใส่ `\` หน้าจุดทุกตัว** |
 | **รหัสผ่านกุญแจของเซิร์ฟเวอร์** | `certs/server.cnf` ช่อง `input_password` และ `output_password` · `mods-available/eap-eduroam` ช่อง `private_key_password` · ทั้งสามจุดต้องตรงกัน |
 | **รหัสผ่านกุญแจของ CA** | `certs/ca.cnf` ช่อง `input_password` และ `output_password` |
 
-realm จึงต้องกรอกตรงกัน **5 จุดในไฟล์คอนฟิก และอีก 6 ช่องในไฟล์ใบรับรองสามไฟล์**
+realm จึงต้องกรอกตรงกัน **5 จุดในไฟล์คอนฟิก (6 จุดเมื่อ `ACCESS_LOG=mysql`) และอีก 6 ช่องในไฟล์ใบรับรองสามไฟล์**
 ถ้ามีจุดใดไม่ตรง อาการที่เห็นจะเป็นผู้ใช้บางกลุ่มใช้งานไม่ได้ ไม่ใช่ระบบล่มทั้งระบบ
 จึงมักถูกพบช้า
 
@@ -220,6 +223,9 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 | LDAP | `mods-available/ldap-eduroam` | `server` `identity` `password` `basedn` `filter` และวาง CA ของ LDAP ไว้ที่ `certs/ldap-ca.pem` |
 | MySQL | `mods-available/sql-eduroam` | `server` `login` `password` `radius_db` |
 | Microsoft NPS | `proxy-eduroam.conf` | บล็อก `home_server` `home_server_pool` และ `realm` ของ NPS และสลับ `Proxy-To-Realm` ใน `sites-available/eduroam` |
+
+การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล (`ACCESS_LOG=mysql`) ใช้ค่าชุด MySQL ชุดเดียวกันนี้
+ไม่ว่าบัญชีผู้ใช้จะมาจากแหล่งใด ดูคู่มือหัวข้อ 11.6
 
 ### 5.5 อุปกรณ์และเซิร์ฟเวอร์อื่น
 
@@ -263,6 +269,9 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
     และตัวเดมอนไม่ได้อ่านมันเลย จึงไม่มีเหตุให้เปิดให้กลุ่ม `freerad` อ่าน
 14. **เพิ่มตัวอย่าง client `localhost-mgmt`** ใน `clients-local.conf` สำหรับตรวจระบบ
     ด้วยตัวเองหลังปิด `localhost` ที่ใช้ secret ตัวอย่างไปแล้ว
+15. **เพิ่มการเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล** `ACCESS_LOG` ใน `site.conf` ค่าปริยายคือไม่เปิด
+    ทำงานแยกจาก `BACKEND` และฐานข้อมูลที่ล่มไม่ทำให้ผู้ใช้ยืนยันตัวตนไม่ผ่าน
+16. **บันทึก `reply_log` ของ Access-Reject** เดิมไฟล์ reply-detail มีแต่รายการที่ผ่าน
 
 ---
 

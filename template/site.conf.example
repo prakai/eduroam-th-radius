@@ -138,7 +138,7 @@ LDAP_BASEDN=
 # sAMAccountName on Active Directory.
 LDAP_USER_ATTR=uid
 
-# BACKEND=sql only
+# BACKEND=sql, or ACCESS_LOG=mysql below
 # Use localhost when the database runs on this machine
 SQL_SERVER=localhost
 SQL_LOGIN=
@@ -148,3 +148,16 @@ SQL_DB=radius
 # BACKEND=nps only
 NPS_IP=
 NPS_SECRET=
+
+#----------------------------------------------------------------------
+# 8. Access log in the database, for statistics
+#----------------------------------------------------------------------
+
+# none  = off (default)
+# mysql = one row per authentication in the table eduroam_access
+#
+# Independent of BACKEND: it works with accounts in files, LDAP, SQL or NPS.
+# Create the table and install freeradius-mysql first, see manual 11.6, and
+# fill in the four SQL_ values above. Use the same setting on every server of
+# the realm, or the statistics will be incomplete.
+ACCESS_LOG=none

@@ -173,7 +173,7 @@ apt install eapoltest -y
 
 cd /etc/freeradius/3.0
 
-VER=2026-12-14
+VER=2026-12-15
 wget https://github.com/prakai/eduroam-th-radius/releases/download/$VER/$VER-freeradius-test-tool.tar.gz
 
 tar vxfz $VER-freeradius-test-tool.tar.gz
@@ -188,15 +188,15 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 ```
 cd /etc/freeradius/3.0
 
-VER=2026-12-14
+VER=2026-12-15
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
 
 sha256sum -c SHA256SUMS
 --------
-2026-12-14-freeradius-3-debian-eduroam.tar.gz: OK
-2026-12-14-freeradius-test-tool.tar.gz: OK
+2026-12-15-freeradius-3-debian-eduroam.tar.gz: OK
+2026-12-15-freeradius-test-tool.tar.gz: OK
 ```
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่
@@ -214,6 +214,8 @@ tar vxfz $VER-freeradius-3-debian-eduroam.tar.gz
 - การคัดกรองบัญชีผู้ใช้หรือ realm ที่ไม่ถูกต้อง
    - `eduroam-realm-checks.conf`
    - `eduroam-mon-checks.conf`
+- การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล (ค่าปริยายไม่เปิด ดูหัวข้อ 11.6)
+   - `eduroam-access.conf`
 - ประกาศไซต์หรือการบริการของ freeradius สำหรับ eduroam แบบ Main realm หรือ Sub-realm
    - `sites-available/eduroam-main`
    - `sites-available/eduroam-sub`
@@ -292,6 +294,7 @@ cp sites-available/eduroam-main  sites-available/eduroam
 - sites-available/eduroam และ sites-available/eduroam-status สำหรับการให้บริการ
 - eduroam-realm-checks.conf สำหรับการคัดกรองบัญชีผู้ใช้
 - mods-available/eap-eduroam, ldap-eduroam และ sql-eduroam สำหรับการตรวจสอบบัญชีผู้ใช้
+- eduroam-access.conf สำหรับการเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล (ไม่บังคับ ดูหัวข้อ 11.6)
 - certs/ca.cnf, server.cnf, client.cnf และ xpextensions สำหรับข้อมูลที่จะปรากฏในใบรับรอง
 
 ```
@@ -304,7 +307,7 @@ nano site.conf
 ./script-generate
 ```
 
-ค่าที่ต้องกรอกใน site.conf มีเจ็ดหมวด คือบทบาทของเครื่อง, realm ของสถาบัน, ตระกูลที่อยู่ไอพี, shared secret ที่ใช้กับ eduroam-TH, ข้อมูลใบรับรอง, รหัสของ status server และแหล่งข้อมูลบัญชีผู้ใช้ ทุกช่องมีคำอธิบายกำกับไว้ในไฟล์แล้ว
+ค่าที่ต้องกรอกใน site.conf มีแปดหมวด คือบทบาทของเครื่อง, realm ของสถาบัน, ตระกูลที่อยู่ไอพี, shared secret ที่ใช้กับ eduroam-TH, ข้อมูลใบรับรอง, รหัสของ status server, แหล่งข้อมูลบัญชีผู้ใช้ และการเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล ทุกช่องมีคำอธิบายกำกับไว้ในไฟล์แล้ว
 
 อยากดูก่อนว่าจะมีไฟล์ใดถูกแก้บ้าง สั่ง ./script-generate --dry-run จะแสดงรายการให้ดูโดยยังไม่แก้ไฟล์จริง
 
@@ -312,7 +315,7 @@ nano site.conf
 
 **ถ้าเคยแก้ไฟล์ด้วยมือไว้ สคริปต์จะไม่ลบของที่แก้ไว้** เมื่อพบว่าไฟล์ใดถูกแก้หลังจากที่สคริปต์เคยสร้างไว้ มันจะหยุดและแจ้งชื่อไฟล์นั้นให้ทราบ แทนที่จะเขียนทับ ให้ย้ายสิ่งที่แก้ไว้ไปอยู่ใน site.conf หรือใน clients-local.conf แล้วจึงรันใหม่
 
-**สิ่งที่สคริปต์ไม่ได้ทำให้** คือการเปิดใช้ไซต์และโมดูล การสลับไปใช้ Microsoft NPS และการสร้างใบรับรอง สามอย่างนี้ไม่ใช่การกรอกค่า แต่เป็นการเลือกว่าจะให้ระบบทำงานแบบใด จึงยังต้องทำตามคู่มือในหัวข้อถัดไป
+**สิ่งที่สคริปต์ไม่ได้ทำให้** คือการเปิดใช้ไซต์และโมดูล (ยกเว้นโมดูล sql-eduroam เมื่อเปิดการเก็บบันทึกตามหัวข้อ 11.6) การสลับไปใช้ Microsoft NPS และการสร้างใบรับรอง สามอย่างนี้ไม่ใช่การกรอกค่า แต่เป็นการเลือกว่าจะให้ระบบทำงานแบบใด จึงยังต้องทำตามคู่มือในหัวข้อถัดไป
 
 ไฟล์ site.conf เก็บ shared secret รหัสผ่านกุญแจ และรหัสผ่านฐานข้อมูล จึงต้องตั้งสิทธิ์เป็น 600 และห้ามนำขึ้น git, Google Drive หรือที่เก็บร่วม
 
@@ -625,7 +628,7 @@ freeradius -XC
 
 ### 3.16 ตั้งรหัสของ status server
 
-ไม่ต้องทำอะไร เว้น STATUS_SECRET ใน site.conf ว่างไว้ ./script-generate จะสุ่มให้ครั้งแรกและคงค่าเดิมเมื่อรันซ้ำ รหัสนี้ใช้เฉพาะขอสถิติที่ 127.0.0.1 (หัวข้อ 11.7) แต่ละเครื่องจึงใช้ค่าต่างกันได้ ไม่ต้องสำเนาข้ามเครื่อง (ถ้ากรอกเองโดยไม่ใช้สคริปต์ ให้แทน CHANGE-ME-STATUS-SECRET ใน sites-available/eduroam-status ด้วยค่าจาก openssl rand -hex 16)
+ไม่ต้องทำอะไร เว้น STATUS_SECRET ใน site.conf ว่างไว้ ./script-generate จะสุ่มให้ครั้งแรกและคงค่าเดิมเมื่อรันซ้ำ รหัสนี้ใช้เฉพาะขอสถิติที่ 127.0.0.1 (หัวข้อ 11.8) แต่ละเครื่องจึงใช้ค่าต่างกันได้ ไม่ต้องสำเนาข้ามเครื่อง (ถ้ากรอกเองโดยไม่ใช้สคริปต์ ให้แทน CHANGE-ME-STATUS-SECRET ใน sites-available/eduroam-status ด้วยค่าจาก openssl rand -hex 16)
 
 ### 3.17 เปลี่ยนสิทธิ์หรือเจ้าของของไฟล์
 
@@ -1018,6 +1021,12 @@ nro2 ไม่ตอบถือเป็นข้อสังเกต ไม�
 | conf.nro.balance_key | ตั้ง Load-Balance-Key ในส่วน pre-proxy แล้ว | รัน ./script-generate ใหม่ |
 | conf.secret.nro | secret ที่ใช้กับ NRO ตรงกันครบทั้งสี่จุด | แก้ NRO_SECRET ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.family | ตระกูลที่อยู่ไอพีสอดคล้องกันทั้ง listen และ NRO | แก้ ADDRESS_FAMILY ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.access_log | ค่า ACCESS_LOG เป็น none หรือ mysql | แก้ ACCESS_LOG ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.access_include | sites-available/eduroam เรียก eduroam-access.conf ครบสองจุด | รัน ./script-generate ใหม่ ถ้าขาดจุดใดจะไม่มีบันทึกของรายการที่ผ่านหรือที่ถูกปฏิเสธ |
+| conf.access_sql_once | บันทึกหนึ่งแถวต่อการยืนยันตัวตนหนึ่งครั้ง และเป็น realm ของสถาบัน | ลบการเรียก sql-eduroam ที่เพิ่มเองในส่วน post-auth แล้วรัน ./script-generate ใหม่ |
+| sql.access_query | คำสั่งบันทึกไม่มีรหัสผ่านของผู้ใช้ | รัน ./script-generate ใหม่ ห้ามเพิ่มคอลัมน์รหัสผ่านเอง |
+| sql.access_table | ตาราง eduroam_access มีอยู่และครบ | สร้างตารางและให้สิทธิ์ตามหัวข้อ 11.6.1 |
+| sql.access_rows | จำนวนแถวและเวลาของแถวล่าสุด | เป็นข้อมูลประกอบ ไม่มีเกณฑ์ตก |
 | cert.present | มีไฟล์ใบรับรองของเซิร์ฟเวอร์ | สร้างใบรับรองตามหัวข้อ 3.15 สร้างไฟล์ Certificate |
 | cert.expiry | วันหมดอายุของใบรับรอง | เหลือไม่ถึง 60 วันให้เตรียมออกใบใหม่ หมดอายุแล้วผู้ใช้ทั้ง realm จะเชื่อมต่อไม่ได้ |
 | cert.chain | ใบรับรองเซิร์ฟเวอร์ออกโดย CA ที่ตั้งไว้ | สร้างใบรับรองใหม่ทั้งชุดจาก CA เดียวกัน |
@@ -2622,6 +2631,10 @@ post-auth {
 # config: ${configdir}/(modules or mods-enabled)/detail.log
 # log: ${logdir}/radacct/<client_ip>/reply-detail-<date>
 reply_log
+    Post-Auth-Type REJECT {
+    # an Access-Reject does not run the main body of post-auth
+    reply_log
+    }
 }
 pre-proxy {
 # process and forward request to NRO (as SP)
@@ -2636,6 +2649,8 @@ post-proxy {
 post_proxy_log
 }
 ```
+
+คำสั่ง `reply_log` ปรากฏสองจุดในบล็อก `post-auth` เพราะเมื่อผลเป็น Access-Reject เซิร์ฟเวอร์จะทำงานเฉพาะบล็อกย่อย `Post-Auth-Type REJECT` ไม่ทำงานในเนื้อหาหลัก ถ้ามีจุดเดียวไฟล์ reply-detail จะมีแต่รายการที่ยืนยันตัวตนผ่าน ไม่มีรายการที่ถูกปฏิเสธ ซึ่งเป็นรายการที่ต้องใช้บ่อยที่สุดเวลาไล่ปัญหาว่าทำไมผู้ใช้เข้าใช้งานไม่ได้ ไฟล์ `sites-available/eduroam-inner-tunnel` ก็ใส่ไว้สองจุดด้วยเหตุผลเดียวกัน
 
 ตำแหน่ง ${logdir} บน Debian คือ /var/log/freeradius ข้อความของโปรแกรมอยู่ในไฟล์ radius.log ส่วนไฟล์ detail อยู่ใน radacct/<ip ของไคลเอนต์>/ และโตขึ้นทุกวัน ควรตั้ง logrotate หรือลบไฟล์เก่าตามนโยบายเก็บข้อมูลของสถาบัน
 
@@ -2683,7 +2698,178 @@ Mon Oct 26 15:33:43 2015
     	Proxy-State = 0x39
 ```
 
-### 11.6 ข้อความผิดพลาดที่พบบ่อยและวิธีแก้
+### 11.6 การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูลเพื่อทำสถิติ
+
+หัวข้อนี้ไม่เกี่ยวกับการเลือกแหล่งบัญชีผู้ใช้ในบทที่ 6 ถึง 9 เปิดใช้ได้ไม่ว่าบัญชีผู้ใช้จะอยู่ในไฟล์ LDAP MySQL หรือ Microsoft NPS และไม่ได้มาแทนการบันทึกลงไฟล์ในหัวข้อ 11.5 ซึ่งยังทำงานอยู่เสมอ
+
+การบันทึกสองแบบนี้ทำคนละหน้าที่ ไฟล์ detail เก็บทุกแอตทริบิวต์ของทุกคำขอ เหมาะกับการไล่ปัญหาและการสืบหาผู้ใช้ที่ใช้งานไม่เหมาะสม แต่ไฟล์ใหญ่และค้นยาก ส่วนตารางในฐานข้อมูลเก็บเฉพาะช่องที่ใช้ทำสถิติ จึงเล็ก ค้นได้ด้วยคำสั่ง SQL และเก็บย้อนหลังได้นานโดยไม่เปลืองพื้นที่
+
+สิ่งที่ได้จากตารางนี้คือการตอบคำถามสามข้อที่ผู้ดูแลระบบมักต้องรายงาน
+
+- บุคลากรของสถาบันไปใช้งาน eduroam ที่สถาบันใดบ้าง มากน้อยเพียงใด
+- มีผู้มาเยือนจากสถาบันใดเข้ามาใช้งานเครือข่ายของเราบ้าง
+- บุคลากรของสถาบันใช้งานเครือข่ายของตนเองมากน้อยเพียงใด ใครใช้ล่าสุดเมื่อไร และมีบัญชีใดยืนยันตัวตนไม่ผ่านบ่อยผิดปกติ
+
+สิ่งที่ตารางนี้ตอบไม่ได้คือการระบุตัวบุคคลของผู้มาเยือน เพราะตามมาตรฐานของ eduroam ชื่อผู้ใช้ที่ส่งมาถึงเครื่องของเราในชั้นนอกมักเป็นชื่อนิรนาม ส่วนชื่อจริงปรากฏเฉพาะที่สถาบันต้นทางซึ่งเป็นผู้ยืนยันตัวตน สถิติของผู้มาเยือนจึงนับเป็นรายสถาบันและนับจำนวนอุปกรณ์ ไม่ใช่นับรายคน
+
+ค่าปริยายของชุดคอนฟิกนี้คือไม่เปิดการเก็บ สถาบันที่มีผู้ใช้จำนวนมากควรประเมินภาระของฐานข้อมูลก่อนเปิด โดยคำนวณคร่าว ๆ ได้ว่าหนึ่งแถวใช้พื้นที่ประมาณ 200 ไบต์ ยังไม่รวมดัชนี และได้หนึ่งแถวต่อการยืนยันตัวตนหนึ่งครั้ง
+
+ฐานข้อมูลที่ล่มไม่ทำให้ผู้ใช้ยืนยันตัวตนไม่ผ่าน ระหว่างนั้นผู้ใช้ยังใช้งานได้ตามปกติ เพียงแต่ไม่มีแถวบันทึกของช่วงเวลาดังกล่าว
+
+ถ้า realm มีเซิร์ฟเวอร์หลายเครื่อง ต้องทำหัวข้อนี้และตั้ง `ACCESS_LOG` ให้ตรงกันทุกเครื่อง ไม่เช่นนั้นสถิติจะไม่ครบเพราะบางเครื่องไม่บันทึก
+
+#### 11.6.1 ติดตั้งแพคเกจและสร้างตาราง
+
+```
+apt install freeradius-mysql mariadb-client -y
+```
+
+สร้างตารางในฐานข้อมูลเดียวกับที่ระบุไว้ใน `SQL_DB` ของไฟล์ `site.conf` ตัวอย่างในหัวข้อนี้ใช้ชื่อ `radius` ถ้าตั้งชื่ออื่นให้เปลี่ยนตาม
+
+```
+CREATE TABLE eduroam_access (
+  id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  access_time     DATETIME     NOT NULL,
+  direction       ENUM('local','roam-out','roam-in')     NOT NULL,
+  result          ENUM('Access-Accept','Access-Reject')  NOT NULL,
+  outer_user      VARCHAR(253) NOT NULL DEFAULT '',
+  inner_user      VARCHAR(253) NOT NULL DEFAULT '',
+  realm           VARCHAR(253) NOT NULL DEFAULT '',
+  src_ip          VARCHAR(45)  NOT NULL DEFAULT '',
+  operator_name   VARCHAR(253) NOT NULL DEFAULT '',
+  calling_station VARCHAR(64)  NOT NULL DEFAULT '',
+  called_station  VARCHAR(253) NOT NULL DEFAULT '',
+  PRIMARY KEY (id),
+  KEY k_time     (access_time),
+  KEY k_dir_time (direction, access_time),
+  KEY k_inner    (inner_user, access_time),
+  KEY k_realm    (realm, access_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+```
+
+แล้วให้สิทธิ์บัญชีที่ freeradius ใช้ ซึ่งคือ `SQL_LOGIN` ใน `site.conf` ถ้าฐานข้อมูลอยู่คนละเครื่อง ให้เปลี่ยน `localhost` เป็นที่อยู่ของ RADIUS Server สิทธิ์ INSERT ใช้บันทึก ส่วน SELECT ใช้กับ `script-check`
+
+```
+CREATE USER IF NOT EXISTS 'radius'@'localhost' IDENTIFIED BY '<รหัสผ่าน>';
+GRANT SELECT, INSERT ON radius.eduroam_access TO 'radius'@'localhost';
+```
+
+ความหมายของช่อง `direction` คือประเภทของการเข้าใช้งาน ซึ่ง RADIUS Server เป็นผู้ตัดสินให้เองจากที่มาของคำขอและ realm ของผู้ใช้
+
+| ค่า | หมายความว่า |
+|---|---|
+| local | บุคลากรของสถาบันใช้งานเครือข่ายของสถาบันเอง |
+| roam-out | บุคลากรของสถาบันไปใช้งานที่สถาบันอื่น |
+| roam-in | ผู้มาเยือนจากสถาบันอื่นเข้ามาใช้งานเครือข่ายของสถาบัน |
+
+ช่อง `operator_name` คือรหัสของสถาบันที่บุคลากรไปใช้งาน ใช้กับแถวประเภท `roam-out` ส่วนช่อง `realm` คือสถาบันต้นทางของผู้มาเยือน ใช้กับแถวประเภท `roam-in`
+
+ช่อง `outer_user` คือชื่อชั้นนอกซึ่งมักเป็นชื่อนิรนาม ส่วน `inner_user` คือชื่อจริงที่ใช้ยืนยันตัวตน มีค่าเมื่อ RADIUS Server เครื่องนี้เป็นผู้ตรวจรหัสผ่านเอง จึงว่างเสมอในแถวประเภท `roam-in` และอาจว่างเมื่อส่งต่อไปตรวจที่ Microsoft NPS หรือเซิร์ฟเวอร์ของ Sub-Realm
+
+ถ้าเปิดใช้ `persist_dir` ในส่วน cache ของ `mods-available/eap-eduroam` (ค่าปริยายไม่เปิด) การเชื่อมต่อซ้ำของอุปกรณ์เดิมจะไม่ตรวจรหัสผ่านใหม่ แถวของการเชื่อมต่อซ้ำจึงไม่มี `inner_user` และสถิติรายคนจะต่ำกว่าจริง
+
+ชื่อผู้ใช้ที่ไม่มี realm หรือพิมพ์ realm ผิดจากเครือข่ายของสถาบัน จะถูกบันทึกเป็น `roam-in` ที่ผลเป็น Access-Reject เพราะระบุสถาบันไม่ได้
+
+#### 11.6.2 กรอกค่าใน site.conf
+
+```
+ACCESS_LOG=mysql
+```
+
+ถ้า site.conf มาจากรุ่นก่อน 2026-12-15 จะยังไม่มีบรรทัดนี้ ให้เพิ่มเอง
+
+ถ้า `BACKEND` ไม่ใช่ `sql` ต้องกรอกชุดค่าของฐานข้อมูลเพิ่มด้วย เพราะเดิมค่าเหล่านี้ใช้เฉพาะตอนที่บัญชีผู้ใช้อยู่ใน MySQL
+
+```
+SQL_SERVER=localhost
+SQL_LOGIN=<ชื่อผู้ใช้ฐานข้อมูล>
+SQL_PASSWORD=<รหัสผ่าน>
+SQL_DB=radius
+```
+
+#### 11.6.3 รันตัวสร้างคอนฟิกซ้ำ
+
+```
+cd /etc/freeradius/3.0
+./script-generate
+./script-fix-permissions
+freeradius -XC
+systemctl restart freeradius
+```
+
+ตัวสร้างจะเขียนไฟล์ `eduroam-access.conf` ให้ใหม่ เปิดโมดูล `sql-eduroam` ให้ และใส่คำสั่งบันทึกลงใน `mods-config/sql/main/mysql/queries-eduroam.conf` ให้เอง ไม่ต้องแก้ไฟล์เหล่านี้ด้วยมือ การเปิดโมดูลนี้ใช้เพื่อบันทึกเท่านั้น ไม่ได้ทำให้ระบบไปค้นบัญชีผู้ใช้ใน MySQL
+
+> **หมายเหตุ** ไฟล์ `eduroam-access.conf` เป็นไฟล์ที่ตัวสร้างเขียนทั้งไฟล์ ถ้าแก้ด้วยมือ ตัวสร้างจะหยุดทำงานในครั้งถัดไป การปรับเปลี่ยนใด ๆ ให้ทำที่ `site.conf` แล้วรันตัวสร้างซ้ำ
+
+#### 11.6.4 ตรวจว่าบันทึกจริง
+
+ยิงทดสอบหนึ่งครั้งตามหัวข้อ 3.18 ทั้งแบบรหัสผ่านถูกและรหัสผ่านผิด แล้วตรวจ
+
+```
+./script-check
+mysql radius -e "SELECT access_time, direction, result, \
+  inner_user, realm FROM eduroam_access ORDER BY id DESC LIMIT 5;"
+```
+
+ควรเห็นทั้งแถวที่ผ่านและแถวที่ถูกปฏิเสธตรงกับการทดสอบที่เพิ่งยิงไป และ `script-check` ควรรายงานจำนวนแถวกับวันที่ของแถวล่าสุด ถ้าไม่มีแถวใหม่ ให้ดูข้อความที่ขึ้นต้นด้วย rlm_sql ใน /var/log/freeradius/radius.log
+
+อักขระพิเศษในชื่อ SSID หรือชื่อผู้ใช้จะถูกเก็บเป็นรหัส เช่น `'` เก็บเป็น `=27` เพื่อป้องกันการแทรกคำสั่ง SQL
+
+#### 11.6.5 คำสั่งค้นสำหรับสถิติสามแบบ
+
+เปลี่ยนวันที่ในตัวอย่างเป็นช่วงเวลาที่ต้องการ
+
+```
+-- บุคลากรไปใช้งานที่สถาบันอื่น แยกตามสถาบันปลายทาง
+SELECT operator_name, COUNT(*) AS attempts, COUNT(DISTINCT inner_user) AS users
+FROM eduroam_access
+WHERE direction = 'roam-out' AND result = 'Access-Accept'
+  AND access_time >= '2026-12-01' AND access_time < '2027-01-01'
+GROUP BY operator_name ORDER BY attempts DESC;
+
+-- ผู้มาเยือนเข้ามาใช้งาน แยกตามสถาบันต้นทาง
+SELECT realm, COUNT(*) AS attempts, COUNT(DISTINCT calling_station) AS devices
+FROM eduroam_access
+WHERE direction = 'roam-in' AND result = 'Access-Accept'
+  AND access_time >= '2026-12-01' AND access_time < '2027-01-01'
+GROUP BY realm ORDER BY attempts DESC;
+
+-- บุคลากรใช้งานเครือข่ายของสถาบันเอง แยกรายคน
+SELECT inner_user, COUNT(*) AS attempts, MAX(access_time) AS last_seen
+FROM eduroam_access
+WHERE direction = 'local' AND result = 'Access-Accept'
+  AND access_time >= '2026-12-01' AND access_time < '2027-01-01'
+GROUP BY inner_user ORDER BY attempts DESC;
+```
+
+คำสั่งที่ใช้บ่อยอีกคำสั่งหนึ่งคือการหาบัญชีที่ยืนยันตัวตนไม่ผ่านบ่อยผิดปกติ ซึ่งมักมาจากอุปกรณ์ที่ยังจำรหัสผ่านเก่าไว้
+
+```
+SELECT inner_user, calling_station, COUNT(*) AS failures
+FROM eduroam_access
+WHERE result = 'Access-Reject' AND direction <> 'roam-in'
+  AND access_time >= '2026-12-01'
+GROUP BY inner_user, calling_station
+HAVING failures >= 10 ORDER BY failures DESC;
+```
+
+#### 11.6.6 นโยบายการเก็บข้อมูล
+
+ตารางนี้โตขึ้นเรื่อย ๆ จึงควรกำหนดระยะเก็บตามนโยบายของสถาบันแล้วลบส่วนที่เกินตามรอบ เช่นเก็บย้อนหลังสามปี ใช้บัญชีผู้ดูแลฐานข้อมูล เพราะบัญชีของ freeradius ไม่มีสิทธิ์ลบ
+
+```
+DELETE FROM eduroam_access WHERE access_time < NOW() - INTERVAL 3 YEAR;
+```
+
+สถาบันที่มีผู้ใช้จำนวนมากและต้องการเก็บย้อนหลังนาน ควรศึกษาการแบ่ง partition ของตารางตามเดือน และการสรุปข้อมูลลงตารางสรุปเพิ่มเติม ซึ่งอยู่นอกขอบเขตของคู่มือนี้
+
+ส่วนไฟล์ detail ในหัวข้อ 11.5 ยังต้องตั้ง logrotate หรือลบไฟล์เก่าตามเดิม การเปิดการเก็บลงฐานข้อมูลไม่ได้ลดการเขียนไฟล์เหล่านั้น
+
+#### 11.6.7 ปิดการเก็บ
+
+ตั้ง `ACCESS_LOG=none` ใน `site.conf` แล้วรันตัวสร้างซ้ำ ถ้าไม่ได้ใช้บัญชีผู้ใช้จาก MySQL ให้ปิดโมดูลด้วย `rm mods-enabled/sql-eduroam` แล้วรีสตาร์ตบริการ ข้อมูลเดิมในตารางยังอยู่ ถ้าต้องการลบตารางด้วยให้ `DROP TABLE eduroam_access` เอง ตัวสร้างไม่แตะฐานข้อมูล
+
+### 11.7 ข้อความผิดพลาดที่พบบ่อยและวิธีแก้
 
 ข้อความต่อไปนี้พบจริงระหว่างทดสอบคู่มือกับ freeradius 3.2.7 บน Debian 13 ดูได้จากผล freeradius -XC หรือ freeradius -X
 
@@ -2701,7 +2887,7 @@ Mon Oct 26 15:33:43 2015
 | hostname does not match name in peer certificate (ldap) | server ไม่ตรงกับชื่อในใบรับรองของ LDAP server | ใช้ชื่อเครื่องตามใบรับรอง |
 | TH:invalid type in 'policy' configuration (bootstrap) | แก้ countryName = match ในส่วน [policy_match] | แก้เฉพาะส่วน [certificate_authority], [server], [client] |
 
-### 11.7 สถิติการทำงานจาก status server
+### 11.8 สถิติการทำงานจาก status server
 
 ไซต์ eduroam-status เปิดพอร์ต 18121 ที่ 127.0.0.1 สำหรับขอสถิติการทำงาน ใช้ secret ที่ตั้งไว้ในไฟล์ sites-available/eduroam-status
 
@@ -2720,7 +2906,7 @@ FreeRADIUS-Total-Auth-Dropped-Requests = 0
 
 การยืนยันตัวตนแบบ EAP หนึ่งครั้งใช้ Access-Challenge หลายรอบ จึงเห็น Challenges มากกว่า Accepts หลายเท่าเป็นเรื่องปกติ ค่าที่ควรเฝ้าดูคือ Rejects ที่เพิ่มเร็วผิดปกติ (รหัสผ่านผิดหรือถูกโจมตี) และ Dropped, Malformed, Invalid ที่ไม่เป็น 0 (ไคลเอนต์ตั้ง secret ผิดหรือส่งแพคเก็ตเสีย)
 
-### 11.8 ทดสอบเส้นทางโดยไม่ต้องมีเครื่องปลายทาง
+### 11.9 ทดสอบเส้นทางโดยไม่ต้องมีเครื่องปลายทาง
 
 ใช้ตรวจว่า realm ใดถูกส่งไปที่ใด โดยไม่ส่งคำขอออกนอกเครื่อง สร้างไซต์จำลองที่ตอบกลับพร้อมข้อความบอกตัวเอง แล้วชี้ home server ไปที่ไซต์นั้นชั่วคราว (ipaddr = 127.0.0.1 port = 11813)
 

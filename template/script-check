@@ -19,6 +19,7 @@ Output
 
 Check codes
     conf.*  configuration
+    sql.*   access log in the database, when ACCESS_LOG=mysql
     cert.*  certificates
     sec.*   security before going into service
     nro.*   connectivity to the eduroam-TH NRO
@@ -390,6 +391,130 @@ def check_family(cd, info):
             "requests will not reach the NRO, or its replies will not reach this machine")
 
 
+# ------------------------------------------------------------- access log
+
+ACCESS_COLUMNS = ("id", "access_time", "direction", "result", "outer_user",
+                  "inner_user", "realm", "src_ip", "operator_name",
+                  "calling_station", "called_station")
+
+
+def check_access_log(cd, site, realm, info):
+    mode = site.get("ACCESS_LOG", "none")
+    info["site.access_log"] = mode
+    if mode in ("none", "mysql"):
+        add("conf.access_log", PASS, "ACCESS_LOG is %s" % mode)
+    else:
+        add("conf.access_log", FAIL,
+            "ACCESS_LOG is %s but must be none or mysql" % (mode or "empty"))
+
+    body = no_comment(read(os.path.join(cd, "sites-available", "eduroam")) or "")
+    inc = r"^\s*\$INCLUDE\s+\$\{confdir\}/eduroam-access\.conf\s*$"
+    post = body[body.find("post-auth {"):]
+    reject = re.search(r"Post-Auth-Type REJECT \{(.*?)^\t\}", post, re.S | re.M)
+    in_reject = bool(reject and re.search(inc, reject.group(1), re.M))
+    in_main = len(re.findall(inc, post, re.M)) - int(in_reject) == 1
+    if in_main and in_reject:
+        add("conf.access_include", PASS,
+            "eduroam-access.conf is included in both places it has to be")
+    else:
+        add("conf.access_include", FAIL,
+            "eduroam-access.conf is not included in both places in sites-available/eduroam",
+            "\n".join("  - missing in " + w for w, ok in
+                      (("post-auth", in_main), ("Post-Auth-Type REJECT", in_reject))
+                      if not ok)
+            + "\n  An Access-Reject runs only Post-Auth-Type REJECT, so without the"
+              "\n  second one no refused authentication is ever recorded.")
+
+    ids = ("conf.access_sql_once", "sql.access_query", "sql.access_table",
+           "sql.access_rows")
+    if mode != "mysql":
+        for cid in ids:
+            add(cid, SKIP, "the access log is not enabled")
+        return
+
+    # One call, in eduroam-access.conf, and for this realm
+    access = no_comment(read(os.path.join(cd, "eduroam-access.conf")) or "")
+    calls = len(re.findall(r"^\s*sql-eduroam\b", access, re.M))
+    extra = len(re.findall(r"^\s*sql-eduroam\b", post, re.M))
+    if calls != 1:
+        add("conf.access_sql_once", FAIL,
+            "eduroam-access.conf does not record anything",
+            "run ./script-generate again after setting ACCESS_LOG=mysql")
+    elif realm and realm.replace(".", "\\.") + "$/" not in access:
+        add("conf.access_sql_once", FAIL,
+            "eduroam-access.conf was written for another realm, not %s" % realm,
+            "every row would get the wrong direction. Run ./script-generate again.")
+    elif extra:
+        add("conf.access_sql_once", FAIL,
+            "sql-eduroam is also called in post-auth of sites-available/eduroam",
+            "each authentication would be recorded twice")
+    else:
+        add("conf.access_sql_once", PASS,
+            "each authentication is recorded once")
+
+    queries = read(os.path.join(cd, "mods-config", "sql", "main", "mysql",
+                                "queries-eduroam.conf")) or ""
+    m = re.search(r"^post-auth \{.*?^\}", queries, re.S | re.M)
+    query = no_comment(m.group(0)) if m else ""
+    if re.search(r"\bpass\b|User-Password|Chap-Password", query, re.I):
+        add("sql.access_query", FAIL,
+            "the post-auth query writes the user password to the database",
+            "with PAP this is the real password, in plain text. Run ./script-generate again.")
+    elif "INSERT INTO eduroam_access" not in query:
+        add("sql.access_query", FAIL,
+            "the post-auth query does not write to eduroam_access",
+            "run ./script-generate again after setting ACCESS_LOG=mysql")
+    else:
+        add("sql.access_query", PASS,
+            "the post-auth query writes to eduroam_access and holds no password")
+
+    # The table itself, read with the account freeradius uses
+    if not shutil.which("mysql"):
+        for cid in ids[2:]:
+            add(cid, SKIP, "the mysql command is not installed on this machine")
+        return
+    mod = read(os.path.join(cd, "mods-available", "sql-eduroam")) or ""
+    env = dict(os.environ, MYSQL_PWD=value_of(mod, "password") or "")
+    cmd = ["mysql", "--connect-timeout=5", "-N", "-B",
+           "-h", value_of(mod, "server") or "localhost",
+           "-u", value_of(mod, "login") or "", value_of(mod, "radius_db") or "radius"]
+    port = value_of(mod, "port")
+    if port:
+        cmd[1:1] = ["-P", port]
+
+    def sql(q):
+        rc, out = run(cmd + ["-e", q], env=env, timeout=30)
+        return rc, out.strip()
+
+    rc, out = sql("SELECT column_name, column_key FROM information_schema.columns "
+                  "WHERE table_schema = DATABASE() AND table_name = 'eduroam_access'")
+    if rc != 0:
+        add("sql.access_table", FAIL, "the database could not be read",
+            out[:300] + "\nUsers can still log in, but nothing is recorded.")
+        add("sql.access_rows", SKIP, "the database could not be read")
+        return
+    cols = dict((l.split("\t") + [""])[:2] for l in out.split("\n") if l)
+    missing = [c for c in ACCESS_COLUMNS if c not in cols]
+    if not cols:
+        add("sql.access_table", FAIL,
+            "table eduroam_access does not exist, or this account may not use it",
+            "create it and grant SELECT and INSERT on it, see manual 11.6")
+    elif missing:
+        add("sql.access_table", FAIL, "table eduroam_access has columns missing",
+            ", ".join(missing))
+    elif "PRI" not in cols.values():
+        add("sql.access_table", FAIL, "table eduroam_access has no primary key")
+    else:
+        add("sql.access_table", PASS, "table eduroam_access is complete")
+    rc, out = sql("SELECT COUNT(*), COALESCE(MAX(access_time), '-') FROM eduroam_access")
+    if rc != 0:
+        add("sql.access_rows", SKIP, "the rows could not be counted")
+        return
+    rows, last = out.split("\t")
+    info["access_log.rows"], info["access_log.last"] = rows, last
+    add("sql.access_rows", PASS, "%s rows, the latest at %s" % (rows, last))
+
+
 # ------------------------------------------------------------------ cert
 
 def check_certs(cd, info):
@@ -725,6 +850,7 @@ def main():
     check_nro_pool(cd)
     check_nro_secret(cd, info)
     check_family(cd, info)
+    check_access_log(cd, site, realm, info)
     check_certs(cd, info)
     check_security(cd, info)
     check_nro_reachable(cd, local_secret, do_network)

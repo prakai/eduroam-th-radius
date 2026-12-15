@@ -19,9 +19,10 @@ How it works
 
 Why this script exists
     Your realm has to be written identically in 5 places in the
-    configuration and 6 more fields in the certificate files. Two of those
-    are regular expressions needing a \\ before every dot, and one is
-    Operator-Name, which must be the digit 1 followed by the realm.
+    configuration (6 with ACCESS_LOG=mysql) and 6 more fields in the
+    certificate files. Some of those are regular expressions needing a \\
+    before every dot, and one is Operator-Name, which must be the digit 1
+    followed by the realm.
     Filling that in by hand is easy to get wrong, and wrong in a way
     nobody sees, because freeradius -XC still passes when the values
     disagree.
@@ -52,6 +53,112 @@ PLACEHOLDER_SECRET = "XXXXXXXXXXXXXXXX"
 PLACEHOLDER_STATUS = "CHANGE-ME-STATUS-SECRET"
 PLACEHOLDER_KEYPW = "CHANGE-ME-KEY-PASSWORD"
 PLACEHOLDER_LDAPPW = "CHANGE-ME-LDAP-PASSWORD"
+
+# Addresses that requests from the eduroam-TH NRO come from (nro1, nro2)
+NRO_ADDRESSES = {"ipv4": ("202.28.112.6", "202.28.197.6"),
+                 "ipv6": ("2001:3c8:e100:1024::6", "2001:3c8:e100:197::6")}
+
+SQL_KEYS = ("SQL_SERVER", "SQL_LOGIN", "SQL_PASSWORD", "SQL_DB")
+
+# eduroam-access.conf when ACCESS_LOG=none. The template ships this same text.
+ACCESS_NONE = """\
+#
+#  Access logging to the database is disabled.
+#
+#  To enable it:
+#    1. create the eduroam_access table (see manual 11.6)
+#    2. set ACCESS_LOG=mysql in site.conf
+#    3. fill in SQL_SERVER, SQL_LOGIN, SQL_PASSWORD and SQL_DB in site.conf
+#       (these are needed even when BACKEND is not sql)
+#    4. run ./script-generate again
+#
+"""
+
+# eduroam-access.conf when ACCESS_LOG=mysql
+ACCESS_MYSQL = """\
+#
+#  Record one row per authentication into the eduroam_access table.
+#  Included twice from sites-available/eduroam: in post-auth, and in
+#  Post-Auth-Type REJECT, because a reject does not run the main body.
+#
+#    roam-out   from upstream     + our realm      our staff visiting elsewhere
+#    local      from our own NAS  + our realm      our staff on our own network
+#    roam-in    from our own NAS  + another realm  a guest on our network
+#
+#  Upstream is the NRO, or the main realm server when ROLE=sub. A request from
+#  upstream for a realm that is not ours is refused by the loop guard and is
+#  not recorded, because it is none of the three.
+#
+#  The realm is taken from User-Name, not from &Realm: authorize has set
+#  &Realm to "eduroam" for every guest by now, and it is not set at all when
+#  the realm checks refuse the request.
+#
+#  Tmp-String-3 and Tmp-String-4 of the request are reserved for this file.
+#
+if (&User-Name =~ /@([^@]+)$/) {
+	update request {
+		&Tmp-String-4 := "%{tolower:%{1}}"
+	}
+}
+else {
+	update request {
+		&Tmp-String-4 := ""
+	}
+}
+
+if (&Tmp-String-4 =~ /^([a-z0-9-]+\\.)*@REALM_RE@$/) {
+	if (@UPSTREAM@) {
+		update request {
+			&Tmp-String-3 := "roam-out"
+		}
+	}
+	else {
+		update request {
+			&Tmp-String-3 := "local"
+		}
+	}
+}
+elsif (!(@UPSTREAM@)) {
+	update request {
+		&Tmp-String-3 := "roam-in"
+	}
+}
+
+if (&Tmp-String-3) {
+	#  A database that is down must never refuse a user. "fail = 1" keeps
+	#  going and "ok" replaces the result. Without the "ok" the section would
+	#  still return fail and turn an accept into a reject. The row is lost and
+	#  the reason goes to radius.log.
+	sql-eduroam {
+		fail = 1
+		invalid = 1
+	}
+	ok
+}
+"""
+
+# post-auth block of queries-eduroam.conf when ACCESS_LOG=mysql
+ACCESS_QUERY = """\
+post-auth {
+	#  Written by script-generate for ACCESS_LOG=mysql (manual 11.6).
+	#  Never add a password column here. With PAP it would hold the real
+	#  password of the user.
+	query = "\\
+		INSERT INTO eduroam_access \\
+			(access_time, direction, result, outer_user, inner_user, \\
+			 realm, src_ip, operator_name, calling_station, called_station) \\
+		VALUES ( \\
+			'%S', \\
+			'%{Tmp-String-3}', \\
+			'%{reply:Packet-Type}', \\
+			'%{User-Name}', \\
+			'%{session-state:Tmp-String-2}', \\
+			'%{Tmp-String-4}', \\
+			'%{%{Packet-Src-IP-Address}:-%{Packet-Src-IPv6-Address}}', \\
+			'%{Operator-Name}', \\
+			'%{Calling-Station-Id}', \\
+			'%{Called-Station-Id}')"
+}"""
 
 MARKER = "#@generated-by"
 HEADER_LINES = 3
@@ -89,6 +196,13 @@ def split_generated(text):
     if not m:
         return None
     return m.group(1), "\n".join(lines[HEADER_LINES:])
+
+
+def backup(path):
+    bpath = os.path.join("/root", "freeradius-template-backup",
+                         time.strftime("%Y%m%d-%H%M%S"), path)
+    os.makedirs(os.path.dirname(bpath), exist_ok=True)
+    shutil.copy2(path, bpath)
 
 
 def fail(msg):
@@ -187,13 +301,21 @@ def validate(v):
             if not v.get(key):
                 fail("BACKEND=ldap requires %s" % key)
     if backend == "sql":
-        for key in ("SQL_SERVER", "SQL_LOGIN", "SQL_PASSWORD", "SQL_DB"):
+        for key in SQL_KEYS:
             if not v.get(key):
                 fail("BACKEND=sql requires %s" % key)
     if backend == "nps":
         for key in ("NPS_IP", "NPS_SECRET"):
             if not v.get(key):
                 fail("BACKEND=nps requires %s" % key)
+
+    access = v.get("ACCESS_LOG", "none")
+    if access not in ("none", "mysql"):
+        fail("ACCESS_LOG must be none or mysql, not %s" % (access or "empty"))
+    if access == "mysql" and backend != "sql":
+        for key in SQL_KEYS:
+            if not v.get(key):
+                fail("ACCESS_LOG=mysql requires %s, even when BACKEND is not sql" % key)
 
     # Example values left unchanged would put another site's name on the
     # certificate your users see.
@@ -339,6 +461,59 @@ def apply_secrets(text, v, status_secret):
         text = replace_outside_comments(text, PLACEHOLDER_LDAPPW,
                                         v["LDAP_PASSWORD"])
     return text
+
+
+# ------------------------------------------------- access log to the database
+
+def access_conf(v):
+    """Content of eduroam-access.conf for the chosen ACCESS_LOG."""
+    if v.get("ACCESS_LOG", "none") != "mysql":
+        return ACCESS_NONE
+    family = v["ADDRESS_FAMILY"]
+    attr = ("&Packet-Src-IP-Address" if family == "ipv4"
+            else "&Packet-Src-IPv6-Address")
+    peers = (NRO_ADDRESSES[family] if v.get("ROLE", "main") == "main"
+             else (v["PARENT_IP"],))
+    upstream = " || ".join("%s == %s" % (attr, p) for p in peers)
+    return (ACCESS_MYSQL.replace("@UPSTREAM@", upstream)
+            .replace("@REALM_RE@", esc_dots(v["REALM"])))
+
+
+def patch_access_query(path, dry_run):
+    """Replace the post-auth block of queries-eduroam.conf.
+
+    Only that block. The rest of the file holds the account queries, which a
+    site with its own table layout edits by hand.
+    """
+    if not os.path.exists(path):
+        fail("%s not found, so ACCESS_LOG=mysql cannot work" % path)
+        return None
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    new, hits = re.subn(r"^post-auth \{.*?^\}", lambda m: ACCESS_QUERY, text,
+                        flags=re.S | re.M)
+    if hits != 1:
+        fail("%s should have exactly one post-auth block, found %d"
+             % (path, hits))
+        return None
+    if new == text:
+        return "unchanged"
+    if not dry_run:
+        backup(path)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(new)
+    return "post-auth block written"
+
+
+def enable_sql_module(dry_run):
+    """Link sql-eduroam under mods-enabled. This loads the module only. Looking
+    up accounts in the database is a separate call in eduroam-inner-tunnel."""
+    link = os.path.join("mods-enabled", "sql-eduroam")
+    if os.path.lexists(link):
+        return "unchanged"
+    if not dry_run:
+        os.symlink("../mods-available/sql-eduroam", link)
+    return "enabled"
 
 
 # ---------------------------------------------------------- certificate files
@@ -521,21 +696,25 @@ def main():
          os.path.join("mods-available", "ldap-eduroam")),
         (os.path.join("template-pristine", "mods-available", "sql-eduroam"),
          os.path.join("mods-available", "sql-eduroam")),
+        (None, "eduroam-access.conf"),      # built by access_conf()
     ]
+    access_log = v.get("ACCESS_LOG", "none") == "mysql"
 
     planned = []
     hand_edited = []
 
     for src, dst in jobs:
-        if not os.path.exists(src):
+        if src is None:
+            src, pristine, text = "site.conf", ACCESS_NONE, access_conf(v)
+        elif not os.path.exists(src):
             warn("source %s not found, skipping %s" % (src, dst))
             continue
-        with open(src, encoding="utf-8") as fh:
-            text = fh.read()
-
-        text = select_family(text, family)
-        text = apply_realm(text, v)
-        text = apply_secrets(text, v, status_secret)
+        else:
+            with open(src, encoding="utf-8") as fh:
+                pristine = fh.read()
+            text = select_family(pristine, family)
+            text = apply_realm(text, v)
+            text = apply_secrets(text, v, status_secret)
 
         base = os.path.basename(dst)
         if base == "eap-eduroam":
@@ -557,9 +736,11 @@ def main():
                 text = set_key(text, "login", v["SQL_LOGIN"], '"')
                 text = set_key(text, "password", v["SQL_PASSWORD"], '"')
                 text = set_key(text, "radius_db", v["SQL_DB"], '"')
+            if access_log and v["BACKEND"] != "sql":
+                # Connect on first use, so that freeradius still starts when
+                # a database used only for statistics is down
+                text = set_key(text, "start", "0")
 
-        with open(src, encoding="utf-8") as fh:
-            pristine = fh.read()
         new_text = add_header(text, src)
 
         if os.path.exists(dst):
@@ -585,12 +766,8 @@ def main():
 
         planned.append((dst, "written"))
         if not dry_run:
-            stamp = time.strftime("%Y%m%d-%H%M%S")
             if os.path.exists(dst):
-                bdir = os.path.join("/root", "freeradius-template-backup", stamp)
-                bpath = os.path.join(bdir, dst)
-                os.makedirs(os.path.dirname(bpath), exist_ok=True)
-                shutil.copy2(dst, bpath)
+                backup(dst)
             os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
             with open(dst, "w", encoding="utf-8") as fh:
                 fh.write(new_text)
@@ -604,6 +781,23 @@ def main():
         print("\nTo overwrite them, move your changes into site.conf or into")
         print("clients-local.conf, then run again with  ./script-generate --force")
         sys.exit(1)
+
+    # Access log to the database
+    link = os.path.join("mods-enabled", "sql-eduroam")
+    if access_log:
+        queries = os.path.join("mods-config", "sql", "main", "mysql",
+                               "queries-eduroam.conf")
+        state = patch_access_query(queries, dry_run)
+        if errors:
+            for e in errors:
+                print("  ERROR    %s" % e)
+            sys.exit(1)
+        planned.append((queries, state))
+        planned.append((link, enable_sql_module(dry_run)))
+    elif v["BACKEND"] != "sql" and os.path.lexists(link):
+        notes.append("mods-enabled/sql-eduroam is enabled but neither BACKEND "
+                     "nor ACCESS_LOG uses it. Remove the link if it is no "
+                     "longer needed:  rm mods-enabled/sql-eduroam")
 
     # Certificate files
     certs = os.path.join(confdir, "certs")
@@ -632,9 +826,9 @@ def main():
         print("--dry-run: no file was actually written")
     print("")
     for dst, state in planned:
-        print("  %-42s %s" % (dst, state))
+        print("  %-48s %s" % (dst, state))
     if os.path.isdir(certs):
-        print("  %-42s %s" % ("certs/*.cnf, xpextensions",
+        print("  %-48s %s" % ("certs/*.cnf, xpextensions",
                               "values set"))
 
     if warnings:
@@ -671,6 +865,10 @@ def main():
     print("  4. Create the certificates under certs as described in the manual.")
     print("     If this realm has more than one server, create them once and")
     print("     copy the whole certs directory to the other servers with tar.")
+    if access_log:
+        print("  5. ACCESS_LOG=mysql needs the freeradius-mysql package and the")
+        print("     eduroam_access table. See manual 11.6. Set the same value on")
+        print("     every server of this realm.")
 
 
 if __name__ == "__main__":

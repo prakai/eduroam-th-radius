@@ -15,6 +15,11 @@
 #  - Add supports eapol_test both 2.9 or less and 2.10
 #  - Validate IP with 'dig' and then 'host'
 #
+# rad_eap_test,v 1.21 2026-12-15
+#  - Fix the -a option check. It tested -z instead of -n, so a CA file that
+#    does not exist was never reported here and eapol_test failed later with
+#    a confusing message. The variable is quoted as well.
+#
 
 # umask
 umask 0077
@@ -200,8 +205,8 @@ if [ -z $METHOD ]; then
   exit 3;
 fi
 
-if [ -z $CA_CRT ]; then
-	if [ ! -f $CA_CRT ]; then
+if [ -n "$CA_CRT" ]; then
+	if [ ! -f "$CA_CRT" ]; then
 		echo "Certificate authority file doesn't exist. (option -a)";
 		exit 3;
 	fi

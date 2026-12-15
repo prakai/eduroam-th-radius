@@ -45,7 +45,7 @@ ALIGN_BODY = WD_ALIGN_PARAGRAPH.THAI_JUSTIFY
 SIZE_TH = Pt(16)
 SIZE_MONO = Pt(11)
 HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
-VERSION = "2026-12-14"
+VERSION = "2026-12-15"
 OUT = "eduroam-setup-workshop-debian-main-%s.docx" % VERSION
 
 def set_lang(el, val="th-TH"):

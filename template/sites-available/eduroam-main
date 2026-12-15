@@ -298,10 +298,24 @@ post-auth {
 	remove_reply_message_if_eap
 
 	#
+	#  Access log to the database. Empty unless ACCESS_LOG=mysql in site.conf.
+	$INCLUDE ${confdir}/eduroam-access.conf
+
+	#
 	#  Access-Reject packets are sent through the REJECT sub-section of the
 	#  post-auth section.
 	Post-Auth-Type REJECT {
 		attr_filter.access_reject
+
+		#
+		#  Log rejects too. The main body of post-auth does not run for
+		#  an Access-Reject, so without this line the reply-detail file
+		#  records accepted requests only.
+		reply_log
+
+		#
+		#  The same file again, for the same reason.
+		$INCLUDE ${confdir}/eduroam-access.conf
 	}
 
 }

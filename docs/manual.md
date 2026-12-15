@@ -2683,6 +2683,8 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 | conf.nro.balance_key | ตั้ง Load-Balance-Key ในส่วน pre-proxy แล้ว | รัน ./script-generate ใหม่ |
 | conf.secret.nro | secret ที่ใช้กับ NRO ตรงกันครบทั้งสี่จุด | แก้ NRO_SECRET ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.family | ตระกูลที่อยู่ไอพีสอดคล้องกันทั้ง listen และ NRO | แก้ ADDRESS_FAMILY ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.parent | เฉพาะ ROLE=sub เครื่องของ realm หลักตั้งไว้ครบทุกจุดและใช้ที่อยู่เดียวกัน | แก้ PARENT_IP ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.secret.parent | เฉพาะ ROLE=sub secret ที่ใช้กับ realm หลักตรงกันทั้งสองไฟล์ | แก้ PARENT_SECRET ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.proxy_local | มีไฟล์ proxy-local.conf และถูกเรียกจาก proxy-eduroam.conf | รัน ./script-generate ใหม่ |
 | conf.backend_sql | เมื่อ BACKEND=sql โมดูล sql-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | เปิดโมดูลตามหัวข้อ 6.4 แล้วรัน ./script-generate ใหม่ |
 | conf.backend_ldap | เมื่อ BACKEND=ldap โมดูล ldap-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | เปิดโมดูลตามหัวข้อ 5.5 แล้วรัน ./script-generate ใหม่ |
@@ -2702,6 +2704,7 @@ Received Access-Reject ... Reply-Message = "reached-SUB"
 | sec.siteconf.permissions | สิทธิ์ของไฟล์ site.conf เป็น 600 | รัน chmod 600 site.conf |
 | nro.reachable.nro1 | nro1 ตอบ Status-Server | ตรวจกฎไฟร์วอลล์ขาออก UDP/1812 และ secret ที่ตั้งไว้ |
 | nro.reachable.nro2 | nro2 ตอบ Status-Server | ก่อนวัน cut-off การไม่ตอบเป็นเรื่องปกติ ยังไม่ต้องทำอะไร |
+| parent.reachable | เฉพาะ ROLE=sub เครื่องของ realm หลักตอบ Status-Server | ตรวจไฟร์วอลล์ขาออก UDP/1812 และ secret และให้ผู้ดูแล realm หลักตรวจว่าประกาศเครื่องนี้ใน clients-local.conf แล้ว |
 | idp.eap.peap | ยืนยันตัวตนจริงด้วย PEAP | ตรวจแหล่งข้อมูลบัญชีผู้ใช้ และดูบรรทัดที่รายงานแจ้ง |
 | idp.eap.ttls | ยืนยันตัวตนจริงด้วย TTLS | ตรวจแหล่งข้อมูลบัญชีผู้ใช้ และดูบรรทัดที่รายงานแจ้ง |
 

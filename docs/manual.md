@@ -173,7 +173,7 @@ apt install eapoltest -y
 
 cd /etc/freeradius/3.0
 
-VER=2026-12-16d
+VER=2026-12-16e
 wget https://github.com/prakai/eduroam-th-radius/releases/download/$VER/$VER-freeradius-test-tool.tar.gz
 
 tar vxfz $VER-freeradius-test-tool.tar.gz
@@ -188,15 +188,15 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 ```
 cd /etc/freeradius/3.0
 
-VER=2026-12-16d
+VER=2026-12-16e
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
 
 sha256sum -c SHA256SUMS
 --------
-2026-12-16d-freeradius-3-debian-eduroam.tar.gz: OK
-2026-12-16d-freeradius-test-tool.tar.gz: OK
+2026-12-16e-freeradius-3-debian-eduroam.tar.gz: OK
+2026-12-16e-freeradius-test-tool.tar.gz: OK
 ```
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่
@@ -275,7 +275,7 @@ nano site.conf
 |---|---|
 | `NRO_SECRET` | shared secret ที่ใช้กับ eduroam-TH กรอกตอนเชื่อมต่อกับ NRO ในหัวข้อ 4.1 เว้นว่างไว้สคริปต์จะขึ้นคำเตือนแต่ทำงานต่อจนเสร็จ ระหว่างนี้ทดสอบได้เฉพาะผู้ใช้ของสถาบันเอง |
 | `STATUS_SECRET` | รหัสของ status server ระบบให้บริการได้ตามปกติโดยไม่ต้องมีค่านี้ กรอกเมื่อต้องการดูสถิติตามหัวข้อ 9.7 |
-| `ACCESS_LOG` | การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล เว้นเป็น `none` ไว้ก่อน ดูหัวข้อ 8.2 เมื่อต้องการ |
+| `ACCESS_LOG` | การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล เว้นเป็น `none` ไว้ก่อน เปิดใช้ด้วยค่า `sql` ดูหัวข้อ 8.2 เมื่อต้องการ |
 | `CREATE_CERTS` | ให้สคริปต์ออกใบรับรองหรือไม่ เว้นเป็น `yes` ไว้ ตั้งเป็น `no` เฉพาะเครื่องที่สองขึ้นไปของ realm เดียวกัน ดูหัวข้อ 8.1 |
 
 **การเลือกใช้ IPv4 หรือ IPv6**
@@ -1504,16 +1504,16 @@ mysql> select * from radcheck;
 ```
 mysql -u root -p
 --------
-CREATE USER 'radius'@'localhost' IDENTIFIED BY '<password_of_database_user>';
-GRANT SELECT ON radius.radcheck TO 'radius'@'localhost';
-GRANT SELECT ON radius.radreply TO 'radius'@'localhost';
-GRANT SELECT ON radius.radgroupcheck TO 'radius'@'localhost';
-GRANT SELECT ON radius.radgroupreply TO 'radius'@'localhost';
-GRANT SELECT ON radius.radusergroup TO 'radius'@'localhost';
+CREATE USER 'radius'@'127.0.0.1' IDENTIFIED BY '<password_of_database_user>';
+GRANT SELECT ON radius.radcheck TO 'radius'@'127.0.0.1';
+GRANT SELECT ON radius.radreply TO 'radius'@'127.0.0.1';
+GRANT SELECT ON radius.radgroupcheck TO 'radius'@'127.0.0.1';
+GRANT SELECT ON radius.radgroupreply TO 'radius'@'127.0.0.1';
+GRANT SELECT ON radius.radusergroup TO 'radius'@'127.0.0.1';
 FLUSH PRIVILEGES;
 ```
 
-**host ที่ใช้ตอน CREATE USER ต้องตรงกับค่า `SQL_SERVER` ที่จะกรอกในหัวข้อ 6.3** เพราะ `localhost` กับ `127.0.0.1` เป็นคนละรายการกันในตารางสิทธิ์ของ MySQL ค่า `localhost` เชื่อมต่อผ่าน socket ส่วน `127.0.0.1` เชื่อมต่อผ่าน TCP
+**host ที่ใช้ตอน CREATE USER ต้องตรงกับค่า `SQL_SERVER` ที่จะกรอกในหัวข้อ 6.3** เพราะ `127.0.0.1` กับ `localhost` เป็นคนละรายการกันในตารางสิทธิ์ของ MySQL ค่า `127.0.0.1` เชื่อมต่อผ่าน TCP ส่วน `localhost` เชื่อมต่อผ่าน socket **ตัวอย่างข้างบนใช้ `127.0.0.1` ให้ตรงกับค่าตั้งต้นของ `SQL_SERVER` ในชุดคอนฟิก** ถ้าสถาบันจะใช้ `localhost` ให้เปลี่ยนทั้งสองที่ให้ตรงกัน
 
 **ฐานข้อมูลต้องเปิดอยู่ตอนเริ่มบริการ** เมื่อตั้ง `BACKEND=sql` แล้ว ถ้าฐานข้อมูลดับอยู่ตอนที่ freeradius เริ่มทำงาน เดมอนจะเริ่มไม่ได้และขึ้นข้อความ `Instantiation failed for module "sql-eduroam"` ถ้าใช้ฐานข้อมูลบนเครื่องเดียวกัน ให้ตั้งลำดับการเริ่มบริการให้ MySQL ขึ้นก่อน
 
@@ -1530,14 +1530,14 @@ FLUSH PRIVILEGES;
 nano site.conf
 --------
 BACKEND=sql
-SQL_SERVER=localhost
+SQL_SERVER=127.0.0.1
 SQL_LOGIN=radius
 SQL_PASSWORD=<password_of_database_user>
 SQL_DB=radius
 SQL_USER_WITH_REALM=no
 ```
 
-**`SQL_SERVER` ต้องตรงกับ host ที่ใช้ตอน CREATE USER** ค่า `localhost` เชื่อมต่อผ่าน socket และตรงกับผู้ใช้ฐานข้อมูล `'radius'@'localhost'` ส่วน `127.0.0.1` เชื่อมต่อผ่าน TCP และตรงกับ `'radius'@'127.0.0.1'` ซึ่งเป็นคนละรายการกันในตารางสิทธิ์ของ MySQL ถ้าใส่ไม่ตรงกับตอนสร้างผู้ใช้ จะเชื่อมต่อฐานข้อมูลไม่ได้
+**`SQL_SERVER` ต้องตรงกับ host ที่ใช้ตอน CREATE USER** ค่า `127.0.0.1` เชื่อมต่อผ่าน TCP และตรงกับผู้ใช้ฐานข้อมูล `'radius'@'127.0.0.1'` ส่วน `localhost` เชื่อมต่อผ่าน socket และตรงกับ `'radius'@'localhost'` ซึ่งเป็นคนละรายการกันในตารางสิทธิ์ของ MySQL ถ้าใส่ไม่ตรงกับตอนสร้างผู้ใช้ จะเชื่อมต่อฐานข้อมูลไม่ได้
 
 **`SQL_USER_WITH_REALM` สำคัญและพลาดกันบ่อยที่สุด** ค่า `no` ใช้เมื่อตาราง `radcheck` เก็บชื่อผู้ใช้โดยไม่มี realm เช่น `user` ส่วนค่า `yes` ใช้เมื่อเก็บเป็น `user@uxx.ac.th` ถ้าตั้งไม่ตรงกับข้อมูลจริงในตาราง **ทุกบัญชีจะถูกปฏิเสธโดยไม่มีข้อความผิดพลาดใด ๆ บอกสาเหตุ**
 
@@ -2366,7 +2366,7 @@ GRANT SELECT, INSERT ON radius.eduroam_access TO 'radius'@'localhost';
 #### 8.2.2 กรอกค่าใน site.conf
 
 ```
-ACCESS_LOG=mysql
+ACCESS_LOG=sql
 ```
 
 ถ้า site.conf มาจากรุ่นก่อน 2026-12-15 จะยังไม่มีบรรทัดนี้ ให้เพิ่มเอง
@@ -2983,7 +2983,7 @@ script-check รายงานเป็นภาษาอังกฤษ เพ
 | conf.mods_enabled | เปิดโมดูลที่ต้องใช้ครบตาม site.conf | รัน ./script-generate ใหม่ แล้วอ่านคำเตือนถ้ามี |
 | conf.backend_sql | เมื่อ BACKEND มี sql โมดูล sql-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
 | conf.backend_ldap | เมื่อ BACKEND มี ldap โมดูล ldap-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
-| conf.access_log | ค่า ACCESS_LOG เป็น none หรือ mysql | แก้ ACCESS_LOG ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.access_log | ค่า ACCESS_LOG เป็น none หรือ sql | แก้ ACCESS_LOG ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.access_include | sites-available/eduroam เรียก eduroam-access.conf ครบสองจุด | รัน ./script-generate ใหม่ ถ้าขาดจุดใดจะไม่มีบันทึกของรายการที่ผ่านหรือที่ถูกปฏิเสธ |
 | conf.access_sql_once | บันทึกหนึ่งแถวต่อการยืนยันตัวตนหนึ่งครั้ง และเป็น realm ของสถาบัน | ลบการเรียก sql-eduroam ที่เพิ่มเองในส่วน post-auth แล้วรัน ./script-generate ใหม่ |
 | sql.access_query | คำสั่งบันทึกไม่มีรหัสผ่านของผู้ใช้ | รัน ./script-generate ใหม่ ห้ามเพิ่มคอลัมน์รหัสผ่านเอง |

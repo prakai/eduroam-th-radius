@@ -19,7 +19,7 @@ Output
 
 Check codes
     conf.*  configuration
-    sql.*   access log in the database, when ACCESS_LOG=mysql
+    sql.*   access log in the database, when ACCESS_LOG=sql
     cert.*  certificates
     sec.*   security before going into service
     nro.*   connectivity to the eduroam-TH NRO
@@ -495,29 +495,30 @@ def check_family(cd, info, sub):
         return
     info["site.address_family"] = fam
 
-    pbody = no_comment(proxy)
-    nro_v4 = NRO1_IP in pbody
-    nro_v6 = "2001:3c8:e100:1024::6" in pbody
-    peer = "the NRO"
-    if sub:
-        peer = "the main realm"
-        addrs = [s[1] for s in parent_servers(cd) if s[1]]
-        nro_v4 = any("." in a for a in addrs)
-        nro_v6 = any(":" in a for a in addrs)
-        if not addrs:
-            add("conf.family", SKIP, "no main realm address to compare with")
-            return
-    if fam == "ipv4" and nro_v4 and not nro_v6:
-        add("conf.family", PASS, "IPv4 is used consistently in both listen and %s settings" % peer)
-    elif fam == "ipv6" and nro_v6 and not nro_v4:
-        add("conf.family", PASS, "IPv6 is used consistently in both listen and %s settings" % peer)
-    elif fam == "both families":
-        pass
-    else:
+    # Count the servers that can be reached with the family of listen. Their
+    # addresses may be any, and one of the other family does no harm.
+    peer = "main realm" if sub else "NRO"
+    addrs = [s[1] for s in parent_servers(cd) if s[1]]
+    if sub and not addrs:
+        add("conf.family", SKIP, "no main realm address to compare with")
+        return
+    if fam == "both families":
+        return
+    usable = [a for a in addrs if (":" in a) == (fam == "ipv6")]
+    name = "IPv6" if fam == "ipv6" else "IPv4"
+    if not usable:
         add("conf.family", FAIL,
-            "address families disagree: listen uses %s but %s is configured as %s"
-            % (fam, peer, "IPv4" if nro_v4 else "IPv6"),
-            "requests will not reach %s, or its replies will not reach this machine" % peer)
+            "listen uses %s but no %s server has an %s address" % (name, peer, name),
+            "requests cannot reach the %s. Set ADDRESS_FAMILY in site.conf to the\n"
+            "family of its addresses, then run ./script-generate" % peer)
+    elif len(usable) == 1 and not sub:
+        add("conf.family", WARN,
+            "only one NRO server has an %s address, the family listen uses" % name,
+            "there is no second server to take over when that one does not answer")
+    else:
+        add("conf.family", PASS,
+            "listen uses %s and can reach %d %s server%s"
+            % (name, len(usable), peer, "" if len(usable) == 1 else "s"))
 
 
 # -------------------------------------------------- files that belong to the site
@@ -577,7 +578,7 @@ def check_enabled(cd, site):
         + ["cache-eduroam"] * called("cache-eduroam")
         + ["ldap-eduroam"] * ("ldap" in sources(site) or called("ldap-eduroam"))
         + ["sql-eduroam"] * ("sql" in sources(site) or called("sql-eduroam")
-                             or site.get("ACCESS_LOG") == "mysql"),
+                             or site.get("ACCESS_LOG") in ("sql", "mysql")),
     }
     for kind, word in (("sites", "site"), ("mods", "module")):
         code, bad = "conf.%s_enabled" % kind, []
@@ -663,12 +664,14 @@ ACCESS_COLUMNS = ("id", "access_time", "direction", "result", "outer_user",
 
 def check_access_log(cd, site, realm, info):
     mode = site.get("ACCESS_LOG", "none")
+    if mode == "mysql":     # the name up to 2026-12-16d
+        mode = "sql"
     info["site.access_log"] = mode
-    if mode in ("none", "mysql"):
+    if mode in ("none", "sql"):
         add("conf.access_log", PASS, "ACCESS_LOG is %s" % mode)
     else:
         add("conf.access_log", FAIL,
-            "ACCESS_LOG is %s but must be none or mysql" % (mode or "empty"))
+            "ACCESS_LOG is %s but must be none or sql" % (mode or "empty"))
 
     body = no_comment(read(os.path.join(cd, "sites-available", "eduroam")) or "")
     inc = r"^\s*\$INCLUDE\s+\$\{confdir\}/eduroam-access\.conf\s*$"
@@ -690,7 +693,7 @@ def check_access_log(cd, site, realm, info):
 
     ids = ("conf.access_sql_once", "sql.access_query", "sql.access_table",
            "sql.access_rows")
-    if mode != "mysql":
+    if mode != "sql":
         for cid in ids:
             add(cid, SKIP, "the access log is not enabled")
         return
@@ -702,7 +705,7 @@ def check_access_log(cd, site, realm, info):
     if calls != 1:
         add("conf.access_sql_once", FAIL,
             "eduroam-access.conf does not record anything",
-            "run ./script-generate again after setting ACCESS_LOG=mysql")
+            "run ./script-generate again after setting ACCESS_LOG=sql")
     elif realm and realm.replace(".", "\\.") + "$/" not in access:
         add("conf.access_sql_once", FAIL,
             "eduroam-access.conf was written for another realm, not %s" % realm,
@@ -726,7 +729,7 @@ def check_access_log(cd, site, realm, info):
     elif "INSERT INTO eduroam_access" not in query:
         add("sql.access_query", FAIL,
             "the post-auth query does not write to eduroam_access",
-            "run ./script-generate again after setting ACCESS_LOG=mysql")
+            "run ./script-generate again after setting ACCESS_LOG=sql")
     else:
         add("sql.access_query", PASS,
             "the post-auth query writes to eduroam_access and holds no password")

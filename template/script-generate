@@ -24,7 +24,7 @@ How it works
 
 Why this script exists
     Your realm has to be written identically in 5 places in the
-    configuration (6 with ACCESS_LOG=mysql) and 6 more fields in the
+    configuration (6 with ACCESS_LOG=sql) and 6 more fields in the
     certificate files. Some of those are regular expressions needing a \\
     before every dot, and one is Operator-Name, which must be the digit 1
     followed by the realm.
@@ -94,7 +94,8 @@ SOURCE_KEYS = {"sql": SQL_KEYS,
 # The sources looked up on this server, in the order of their blocks in
 # sites-available/eduroam-inner-tunnel
 LOOKUPS = ("files", "sql", "ldap")
-PRESET = {"SQL_SERVER": "localhost", "SQL_DB": "radius"}
+# localhost was the value up to 2026-12-16d
+PRESET = {"SQL_SERVER": ("127.0.0.1", "localhost"), "SQL_DB": ("radius",)}
 
 # sql_user_name in queries-eduroam.conf for each SQL_USER_WITH_REALM
 SQL_USER_NAME = {"no": "%{%{Stripped-User-Name}:-%{%{User-Name}:-DEFAULT}}",
@@ -108,14 +109,14 @@ ACCESS_NONE = """\
 #  To enable it:
 #    1. create the eduroam_access table (see the manual,
 #       the section on recording logins in the database)
-#    2. set ACCESS_LOG=mysql in site.conf
+#    2. set ACCESS_LOG=sql in site.conf
 #    3. fill in SQL_SERVER, SQL_LOGIN, SQL_PASSWORD and SQL_DB in site.conf
 #       (these are needed even when BACKEND is not sql)
 #    4. run ./script-generate again
 #
 """
 
-# eduroam-access.conf when ACCESS_LOG=mysql
+# eduroam-access.conf when ACCESS_LOG=sql
 ACCESS_MYSQL = """\
 #
 #  Record one row per authentication into the eduroam_access table.
@@ -178,10 +179,10 @@ if (&Tmp-String-3) {
 }
 """
 
-# post-auth block of queries-eduroam.conf when ACCESS_LOG=mysql
+# post-auth block of queries-eduroam.conf when ACCESS_LOG=sql
 ACCESS_QUERY = """\
 post-auth {
-	#  Written by script-generate for ACCESS_LOG=mysql.
+	#  Written by script-generate for ACCESS_LOG=sql.
 	#  Never add a password column here. With PAP it would hold the real
 	#  password of the user.
 	query = "\\
@@ -386,8 +387,8 @@ def validate(v):
         warn("BACKEND=files uses the users file, which is for testing only. "
              "Switch to sql, ldap or nps before going into service.")
     access = v.get("ACCESS_LOG", "none")
-    if access not in ("none", "mysql"):
-        fail("ACCESS_LOG must be none or mysql, not %s" % (access or "empty"))
+    if access not in ("none", "sql"):
+        fail("ACCESS_LOG must be none or sql, not %s" % (access or "empty"))
     # The values go into the module files whatever BACKEND is, so a source
     # that is filled in halfway is an error even when BACKEND is another one
     for name, keys in SOURCE_KEYS.items():
@@ -395,10 +396,10 @@ def validate(v):
         if name in sources(v):
             for key in missing:
                 fail("BACKEND=%s requires %s" % (backend, key))
-        elif name == "sql" and access == "mysql":
+        elif name == "sql" and access == "sql":
             for key in missing:
-                fail("ACCESS_LOG=mysql requires %s, even when BACKEND has no sql" % key)
-        elif missing and any(v.get(key, "") not in ("", PRESET.get(key))
+                fail("ACCESS_LOG=sql requires %s, even when BACKEND has no sql" % key)
+        elif missing and any(v.get(key) and v[key] not in PRESET.get(key, ())
                              for key in keys):
             fail("%s %s empty although other %s_ values are filled in. Fill in "
                  "all of %s, or clear them if you do not use this source yet"
@@ -600,7 +601,7 @@ def apply_secrets(text, v, status_secret):
 
 def access_conf(v):
     """Content of eduroam-access.conf for the chosen ACCESS_LOG."""
-    if v.get("ACCESS_LOG", "none") != "mysql":
+    if v.get("ACCESS_LOG", "none") != "sql":
         return ACCESS_NONE
     family = v["ADDRESS_FAMILY"]
     attr = ("&Packet-Src-IP-Address" if family == "ipv4"
@@ -699,7 +700,7 @@ def patch_access_query(path, dry_run):
     site with its own table layout edits by hand.
     """
     if not os.path.exists(path):
-        fail("%s not found, so ACCESS_LOG=mysql cannot work" % path)
+        fail("%s not found, so ACCESS_LOG=sql cannot work" % path)
         return None
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
@@ -1163,7 +1164,7 @@ def describe(dst, v):
         "sql-eduroam": "database connection"
         if not missing_values(v, "sql") else unused,
         "eduroam-access.conf": "access log is off"
-        if v.get("ACCESS_LOG", "none") != "mysql"
+        if v.get("ACCESS_LOG", "none") != "sql"
         else "access log to the database",
     }.get(os.path.basename(dst), "")
 
@@ -1226,7 +1227,7 @@ def create_site_file(dst, v, dry_run):
 def next_steps(v, cert_state, uses_ldap, uses_sql):
     """Commands still to be run, in order. Leaves out what is already done."""
     backend = v["BACKEND"]
-    access_log = v.get("ACCESS_LOG", "none") == "mysql"
+    access_log = v.get("ACCESS_LOG", "none") == "sql"
     todo = []
     for used, package in ((uses_sql, "freeradius-mysql"),
                           (uses_ldap, "freeradius-ldap")):
@@ -1235,7 +1236,7 @@ def next_steps(v, cert_state, uses_ldap, uses_sql):
                         "freeradius does not start without it" % package)
     if access_log:
         todo.append("Create the eduroam_access table if it does not exist, and set\n"
-                    "ACCESS_LOG=mysql on every server of this realm")
+                    "ACCESS_LOG=sql on every server of this realm")
     if uses_ldap and not os.path.exists(os.path.join("certs", "ldap-ca.pem")):
         todo.append("Put the CA certificate of the LDAP server at certs/ldap-ca.pem")
     if backend == "nps":
@@ -1282,6 +1283,8 @@ def main():
     step()
     v = read_site_conf("site.conf")
     v["BACKEND"] = backend_of(v.get("BACKEND", ""))
+    if v.get("ACCESS_LOG") == "mysql":      # the name up to 2026-12-16d
+        v["ACCESS_LOG"] = "sql"
     show_settings(v)
     end_step("SUCCESS")
 
@@ -1321,7 +1324,7 @@ def main():
         jobs.append((os.path.join("template-pristine", "sites-available",
                                   "eduroam-status"),
                      os.path.join("sites-available", "eduroam-status")))
-    access_log = v.get("ACCESS_LOG", "none") == "mysql"
+    access_log = v.get("ACCESS_LOG", "none") == "sql"
 
     # Decide first, write afterwards: step 3 reports on every file before
     # step 4 changes any of them.
@@ -1463,7 +1466,7 @@ def main():
     if access_log:
         state = patch_access_query(queries, dry_run)
         if errors:
-            stop("The change to ACCESS_LOG=mysql is not complete.")
+            stop("The change to ACCESS_LOG=sql is not complete.")
         row(state, os.path.basename(queries), "the query that records one row per login")
     end_changes(dry_run)
 

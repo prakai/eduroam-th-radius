@@ -289,7 +289,7 @@ post-auth {
 	remove_reply_message_if_eap
 
 	#
-	#  Access log to the database. Empty unless ACCESS_LOG=mysql in site.conf.
+	#  Access log to the database. Empty unless ACCESS_LOG=sql in site.conf.
 	$INCLUDE ${confdir}/eduroam-access.conf
 
 	#

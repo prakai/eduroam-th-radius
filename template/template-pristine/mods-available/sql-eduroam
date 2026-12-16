@@ -31,7 +31,7 @@ sql sql-eduroam {
 
 	# Connection info:
 
-	server = "192.168.1.2"			# [SITE] database address, use "localhost" if it runs on this machine
+	server = "192.168.1.2"			# [SITE] database address, use "127.0.0.1" if it runs on this machine
 #	port = 3306
 	login = "radius"			# [SITE]
 	# [SITE] set your own value, never keep this example

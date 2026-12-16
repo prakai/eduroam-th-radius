@@ -1,6 +1,6 @@
 # ชุดคอนฟิกต้นแบบ freeradius 3 สำหรับ eduroam บน Debian
 
-รุ่น `2026-12-16d` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
+รุ่น `2026-12-16e` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
 
 ---
 
@@ -124,7 +124,7 @@ cp -n template-pristine/mods-config/files-eduroam/authorize  mods-config/files-e
 |---|---|
 | `tmpl.*` | รุ่นของชุดคอนฟิก |
 | `conf.*` | ไวยากรณ์ · บรรทัด `$INCLUDE` ใน `radiusd.conf` · realm ตรงกันครบ 5 จุด · `Operator-Name` · nro1 กับ nro2 ครบคู่ · ชนิด pool · `Load-Balance-Key` · secret ตรงกัน 4 จุด · ตระกูลที่อยู่สอดคล้อง · การเก็บบันทึกลงฐานข้อมูลเรียกครบสองจุดและไม่ซ้ำ |
-| `sql.*` | ตาราง `eduroam_access` ครบ · คำสั่งบันทึก**ไม่มีรหัสผ่าน** · จำนวนแถวและเวลาล่าสุด (เฉพาะเมื่อ `ACCESS_LOG=mysql`) |
+| `sql.*` | ตาราง `eduroam_access` ครบ · คำสั่งบันทึก**ไม่มีรหัสผ่าน** · จำนวนแถวและเวลาล่าสุด (เฉพาะเมื่อ `ACCESS_LOG=sql`) |
 | `cert.*` | มีใบรับรอง · วันหมดอายุ · ออกโดย CA ที่ตั้งไว้ · **รหัสผ่านกุญแจถอดกุญแจจริงได้** |
 | `sec.*` | ลบผู้ใช้ทดสอบแล้ว · ไม่มี client ที่ใช้ secret ตัวอย่าง · สิทธิ์ของกุญแจ · สิทธิ์ของ `site.conf` |
 | `nro.*` | nro1 และ nro2 ตอบ Status-Server (ต้องใช้ `--network`) |
@@ -180,7 +180,7 @@ secret ตรงกับที่ออกให้หรือไม่ โด
 | `eduroam-realm-checks.conf` | template | ทับ |
 | `eduroam-mon-checks.conf` | template | ทับ |
 | `eduroam-access.conf` | template (ตัวสร้างเขียนทั้งไฟล์) | ทับ แล้วรัน `./script-generate` ซ้ำ |
-| `mods-config/sql/main/mysql/queries-eduroam.conf` | template (ตัวสร้างเขียนเฉพาะบล็อก `post-auth` เมื่อ `ACCESS_LOG=mysql`) | ทับ แล้วรัน `./script-generate` ซ้ำ |
+| `mods-config/sql/main/mysql/queries-eduroam.conf` | template (ตัวสร้างเขียนเฉพาะบล็อก `post-auth` เมื่อ `ACCESS_LOG=sql`) | ทับ แล้วรัน `./script-generate` ซ้ำ |
 | `mods-available/eap-eduroam` | template | ทับ |
 | `mods-available/cache-eduroam`, `files-eduroam`, `ldap-eduroam`, `sql-eduroam` | template | ทับ |
 | `script-fix-permissions` | template | ทับ |
@@ -227,13 +227,13 @@ secret ตรงกับที่ออกให้หรือไม่ โด
 
 | ค่า | ปรากฏที่ |
 |---|---|
-| **realm ของสถาบัน** | `proxy-eduroam.conf` บล็อก `realm` และ `realm ~.` · `sites-available/eduroam` เงื่อนไข `&Realm ==` และ regex `/\.---\.---$/` ของ sub-realm และ `Operator-Name` · `eduroam-realm-checks.conf` regex กั้นหมวดที่ 3 · `eduroam-access.conf` regex ของ realm (เฉพาะเมื่อ `ACCESS_LOG=mysql`) · `certs/ca.cnf` `server.cnf` `client.cnf` ช่อง emailAddress และ commonName |
+| **realm ของสถาบัน** | `proxy-eduroam.conf` บล็อก `realm` และ `realm ~.` · `sites-available/eduroam` เงื่อนไข `&Realm ==` และ regex `/\.---\.---$/` ของ sub-realm และ `Operator-Name` · `eduroam-realm-checks.conf` regex กั้นหมวดที่ 3 · `eduroam-access.conf` regex ของ realm (เฉพาะเมื่อ `ACCESS_LOG=sql`) · `certs/ca.cnf` `server.cnf` `client.cnf` ช่อง emailAddress และ commonName |
 | **`Operator-Name`** | `sites-available/eduroam` ส่วน `pre-proxy` · ต้องเป็นเลข `1` ตามด้วย realm ไม่มีจุดหรือเว้นวรรคคั่น |
 | **regex ของ sub-realm** | `sites-available/eduroam`, `eduroam-realm-checks.conf` และ `eduroam-access.conf` · **ต้องใส่ `\` หน้าจุดทุกตัว** |
 | **รหัสผ่านกุญแจของเซิร์ฟเวอร์** | `certs/server.cnf` ช่อง `input_password` และ `output_password` · `mods-available/eap-eduroam` ช่อง `private_key_password` · ทั้งสามจุดต้องตรงกัน |
 | **รหัสผ่านกุญแจของ CA** | `certs/ca.cnf` ช่อง `input_password` และ `output_password` |
 
-realm จึงต้องกรอกตรงกัน **5 จุดในไฟล์คอนฟิก (6 จุดเมื่อ `ACCESS_LOG=mysql`) และอีก 6 ช่องในไฟล์ใบรับรองสามไฟล์**
+realm จึงต้องกรอกตรงกัน **5 จุดในไฟล์คอนฟิก (6 จุดเมื่อ `ACCESS_LOG=sql`) และอีก 6 ช่องในไฟล์ใบรับรองสามไฟล์**
 ถ้ามีจุดใดไม่ตรง อาการที่เห็นจะเป็นผู้ใช้บางกลุ่มใช้งานไม่ได้ ไม่ใช่ระบบล่มทั้งระบบ
 จึงมักถูกพบช้า
 
@@ -264,7 +264,7 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 | MySQL | `mods-available/sql-eduroam` | `server` `login` `password` `radius_db` |
 | Microsoft NPS (ใช้ตัวสร้าง กรอกเพียง `NPS_IP` และ `NPS_SECRET`) | `proxy-eduroam.conf` | บล็อก `home_server` `home_server_pool` และ `realm` ของ NPS และสลับ `Proxy-To-Realm` ใน `sites-available/eduroam` |
 
-การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล (`ACCESS_LOG=mysql`) ใช้ค่าชุด MySQL ชุดเดียวกันนี้
+การเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล (`ACCESS_LOG=sql`) ใช้ค่าชุด MySQL ชุดเดียวกันนี้
 ไม่ว่าบัญชีผู้ใช้จะมาจากแหล่งใด ดูคู่มือหัวข้อการเก็บบันทึกการเข้าใช้งานลงฐานข้อมูล
 
 ### 5.5 อุปกรณ์และเซิร์ฟเวอร์อื่น
@@ -362,6 +362,15 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
     สถาบันที่เปิดบล็อกด้วยมือไว้ต้องใส่แหล่งนั้นใน `BACKEND` ก่อนรันตัวสร้าง ไม่เช่นนั้นผู้ใช้ในแหล่งนั้นจะล็อกอินไม่ได้
     **`BACKEND=sql` และ `BACKEND=ldap` ไม่ค้นบัญชีในไฟล์อีกต่อไป** ถ้ายังใช้อยู่ให้ใส่ `files` ด้วย
     ลำดับการค้นเป็น files, sql, ldap เสมอ · `nps` ใช้ร่วมกับแหล่งอื่นไม่ได้ · รับ `mysql` เป็นชื่อพ้องของ `sql`
+36. **ค่าตั้งต้นของ `SQL_SERVER` เป็น `127.0.0.1`** และเปิดการเก็บบันทึกการเข้าใช้งานด้วย `ACCESS_LOG=sql`
+    `site.conf` เดิมใช้ต่อได้ ไม่ต้องแก้ `SQL_SERVER=localhost` ยังใช้ได้ และ `ACCESS_LOG=mysql` มีความหมายเดียวกับ `sql`
+    `127.0.0.1` ตรงกับผู้ใช้ฐานข้อมูล `'radius'@'127.0.0.1'` ส่วน `localhost` ตรงกับ `'radius'@'localhost'`
+37. **แก้รายการตรวจ `conf.family` ที่รายงานผิด** เดิมเทียบกับที่อยู่ตายตัวของ NRO จึงขึ้น FAIL เมื่อที่อยู่ต่างไป
+    รุ่นนี้นับเครื่องใน pool ที่มีที่อยู่ตระกูลเดียวกับ `listen` ไม่มีเลยเป็น FAIL มีเครื่องเดียวเป็น WARN สองเครื่องขึ้นไปเป็น PASS
+    เครื่อง Sub-Realm มีเครื่องเดียวก็ PASS · ที่อยู่ของอีกตระกูลที่มีอยู่ด้วยไม่มีผล
+
+**ข้อจำกัดของรุ่นนี้** ทดสอบล็อกอินจริงแล้วกับ `BACKEND=files` `sql` และ `files,sql` รวมถึงการเก็บบันทึกและ cache
+**ยังไม่ได้ทดสอบล็อกอินกับ LDAP server จริง และกับ Microsoft NPS จริง** สถาบันที่ใช้สองแหล่งนี้ควรทดสอบให้ครบก่อนเปิดบริการ
 
 ---
 

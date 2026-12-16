@@ -165,11 +165,12 @@ LDAP_BASEDN=
 # Attribute holding the user name, usually uid
 LDAP_USER_ATTR=uid
 
-# MySQL or MariaDB, also used by ACCESS_LOG=mysql below
-# When the database runs on this machine use localhost or 127.0.0.1, whichever
-# the database user was created for: 'radius'@'localhost' and
-# 'radius'@'127.0.0.1' are two different users in MySQL.
-SQL_SERVER=localhost
+# MySQL or MariaDB, also used by ACCESS_LOG=sql below
+# When the database runs on this machine, 127.0.0.1 connects over TCP and
+# matches the database user 'radius'@'127.0.0.1'. The name localhost connects
+# over a socket instead and matches 'radius'@'localhost', which MySQL treats
+# as a different user. Use whichever the database user was created for.
+SQL_SERVER=127.0.0.1
 SQL_LOGIN=
 SQL_PASSWORD=
 SQL_DB=radius
@@ -189,8 +190,9 @@ NPS_SECRET=
 # 8. Access log in the database, for statistics
 #----------------------------------------------------------------------
 
-# none  = off (default)
-# mysql = one row per authentication in the table eduroam_access
+# none = off (default)
+# sql  = one row per authentication in the table eduroam_access
+#        (the value mysql still works and means the same)
 #
 # Independent of BACKEND: it works with accounts in files, LDAP, SQL or NPS.
 # Create the table and install freeradius-mysql first (see the manual, the

@@ -124,23 +124,37 @@ STATUS_SECRET=
 # 7. User account source
 #----------------------------------------------------------------------
 
-# files = the users file, for testing only
-# ldap  = LDAP server that lets freeradius read the NT hash. Not Active
-#         Directory, which never gives out passwords: use nps for that
-# sql   = MySQL or MariaDB
-# nps   = Microsoft NPS
+# Where the accounts are. One source, or several separated by commas.
 #
-# The generator fills in the values, switches the account lookup to the source
-# you choose and enables its module. For ldap and sql, install the package
-# first (freeradius-ldap or freeradius-mysql): freeradius does not start when
-# a module is enabled without its package.
-# Changing back to another source works the same way.
+#   files   mods-config/files-eduroam/authorize on this server
+#   sql     MySQL or MariaDB (chapter 6 of the manual)
+#   ldap    an LDAP server (chapter 5) that lets freeradius read the NT hash.
+#           Not Active Directory, which never gives out passwords: use nps
 #
-# The values below go into the module files whatever BACKEND is. To look up
-# accounts in several sources, fill in the values of each one and enable its
-# block in sites-available/eduroam-inner-tunnel by hand (see the manual, the
-# section on using several account sources). Fill in a source completely or
-# leave it as it is here: the generator stops when one is filled in halfway.
+# With several sources the generator opens one block per source in
+# sites-available/eduroam-inner-tunnel and closes the blocks of the sources
+# you did not list, so do not edit that file by hand. The first source that
+# has the account answers, and the rest are not asked.
+#
+# The order is always files, then sql, then ldap, whatever order you write
+# here, because a source on this server answers faster than one across the
+# network. The generator prints the order it uses.
+#
+#   BACKEND=files
+#   BACKEND=files,sql
+#   BACKEND=files,sql,ldap
+#
+# A fourth value, nps, sends every request to a Microsoft NPS from the outer
+# site instead (chapter 7). It is not a lookup on this server, so it cannot be
+# combined with the three above: BACKEND=nps must stand alone.
+#
+# For sql and ldap, install the package first (freeradius-mysql or
+# freeradius-ldap): freeradius does not start when a module is enabled without
+# its package.
+#
+# The values below go into the module files whatever BACKEND is. Fill in a
+# source completely or leave it as it is here: the generator stops when one is
+# filled in halfway.
 BACKEND=files
 
 # LDAP

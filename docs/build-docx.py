@@ -72,7 +72,7 @@ ALIGN_BODY = WD_ALIGN_PARAGRAPH.THAI_JUSTIFY
 SIZE_TH = Pt(16)
 SIZE_MONO = Pt(11)
 HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
-VERSION = "2026-12-16c"
+VERSION = "2026-12-16d"
 
 # ไฟล์ต้นทางรับจากบรรทัดคำสั่งได้ ไม่ส่งมาก็ใช้ manual.md เหมือนเดิม
 #   python3 build-docx.py
@@ -567,8 +567,9 @@ while i < len(lines):
         txt = st_l[hashes:].strip()
         # ใช้สไตล์หัวข้อจริงของ Word เพื่อให้บานหน้าต่างนำทางและสารบัญอัตโนมัติใช้ได้
         p = doc.add_paragraph(style="Heading %d" % lvl)
-        if head_count == 0:
-            p.paragraph_format.page_break_before = True     # เนื้อหาขึ้นหน้าใหม่ต่อจากสารบัญ
+        # บทขึ้นหน้าใหม่เสมอ บทแรกจึงขึ้นหน้าใหม่ต่อจากสารบัญไปในตัว
+        if head_count == 0 or lvl == 2:
+            p.paragraph_format.page_break_before = True
         pf = p.paragraph_format
         # ชื่อเอกสารและชื่อบทจัดกลาง หัวข้อย่อยในบทชิดซ้าย
         pf.alignment = (WD_ALIGN_PARAGRAPH.CENTER if lvl <= 2

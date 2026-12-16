@@ -60,7 +60,9 @@ authorize {
 		}
 
 		#
-		# Group of authorize modules.
+		# Group of authorize modules. script-generate opens the blocks of
+		# the sources in BACKEND of site.conf and closes the others, so do
+		# not edit them here. Keep the order.
 		group {
 			#
 			#  Read the 'users-eduroam' file.

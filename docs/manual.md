@@ -2340,11 +2340,11 @@ CREATE TABLE eduroam_access (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-แล้วให้สิทธิ์บัญชีที่ freeradius ใช้ ซึ่งคือ `SQL_LOGIN` ใน `site.conf` ถ้าฐานข้อมูลอยู่คนละเครื่อง ให้เปลี่ยน `localhost` เป็นที่อยู่ของ RADIUS Server สิทธิ์ INSERT ใช้บันทึก ส่วน SELECT ใช้กับ `script-check`
+แล้วให้สิทธิ์บัญชีที่ freeradius ใช้ ซึ่งคือ `SQL_LOGIN` ใน `site.conf` host ในคำสั่งต้องตรงกับค่า `SQL_SERVER` ตามหัวข้อ 6.1 ตัวอย่างใช้ `127.0.0.1` ถ้าใช้ `SQL_SERVER=localhost` ให้เปลี่ยนเป็น `localhost` ถ้าฐานข้อมูลอยู่คนละเครื่อง ให้เปลี่ยนเป็นที่อยู่ของ RADIUS Server สิทธิ์ INSERT ใช้บันทึก ส่วน SELECT ใช้กับ `script-check`
 
 ```
-CREATE USER IF NOT EXISTS 'radius'@'localhost' IDENTIFIED BY '<password_of_database_user>';
-GRANT SELECT, INSERT ON radius.eduroam_access TO 'radius'@'localhost';
+CREATE USER IF NOT EXISTS 'radius'@'127.0.0.1' IDENTIFIED BY '<password_of_database_user>';
+GRANT SELECT, INSERT ON radius.eduroam_access TO 'radius'@'127.0.0.1';
 ```
 
 ความหมายของช่อง `direction` คือประเภทของการเข้าใช้งาน ซึ่ง RADIUS Server เป็นผู้ตัดสินให้เองจากที่มาของคำขอและ realm ของผู้ใช้
@@ -2371,10 +2371,10 @@ ACCESS_LOG=sql
 
 ถ้า site.conf มาจากรุ่นก่อน 2026-12-15 จะยังไม่มีบรรทัดนี้ ให้เพิ่มเอง
 
-ถ้า `BACKEND` ไม่ใช่ `sql` ต้องกรอกชุดค่าของฐานข้อมูลเพิ่มด้วย เพราะเดิมค่าเหล่านี้ใช้เฉพาะตอนที่บัญชีผู้ใช้อยู่ใน MySQL
+ถ้า `BACKEND` ไม่มี `sql` ต้องกรอกชุดค่าของฐานข้อมูลเพิ่มด้วย เพราะเดิมค่าเหล่านี้ใช้เฉพาะตอนที่บัญชีผู้ใช้อยู่ใน MySQL
 
 ```
-SQL_SERVER=localhost
+SQL_SERVER=127.0.0.1
 SQL_LOGIN=<database_user>
 SQL_PASSWORD=<password_of_database_user>
 SQL_DB=radius
@@ -2975,7 +2975,7 @@ script-check รายงานเป็นภาษาอังกฤษ เพ
 | conf.nro.pool | ชนิดของ pool เป็น keyed-balance | ห้ามใช้ load-balance ให้รัน ./script-generate ใหม่ |
 | conf.nro.balance_key | ตั้ง Load-Balance-Key ในส่วน pre-proxy แล้ว | รัน ./script-generate ใหม่ |
 | conf.secret.nro | secret ที่ใช้กับ NRO ตรงกันครบทั้งสี่จุด | แก้ NRO_SECRET ใน site.conf แล้วรัน ./script-generate ใหม่ |
-| conf.family | ใช้ IPv4 หรือ IPv6 สอดคล้องกันทั้ง listen และ NRO | แก้ ADDRESS_FAMILY ใน site.conf แล้วรัน ./script-generate ใหม่ |
+| conf.family | มี NRO อย่างน้อยสองเครื่องที่ใช้ที่อยู่แบบเดียวกับ listen (IPv4 หรือ IPv6) มีเครื่องเดียวขึ้น WARN ไม่มีเลยขึ้น FAIL ส่วนเครื่อง Sub-Realm มีเครื่องของ realm หลักเครื่องเดียวก็ผ่าน | แก้ ADDRESS_FAMILY ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.parent | เฉพาะ ROLE=sub เครื่องของ realm หลักตั้งไว้ครบทุกจุดและใช้ที่อยู่เดียวกัน | แก้ PARENT_IP ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.secret.parent | เฉพาะ ROLE=sub secret ที่ใช้กับ realm หลักตรงกันทั้งสองไฟล์ | แก้ PARENT_SECRET ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.proxy_local | มีไฟล์ proxy-local.conf และถูกเรียกจาก proxy-eduroam.conf | รัน ./script-generate ใหม่ |

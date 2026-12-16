@@ -72,7 +72,7 @@ ALIGN_BODY = WD_ALIGN_PARAGRAPH.THAI_JUSTIFY
 SIZE_TH = Pt(16)
 SIZE_MONO = Pt(11)
 HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
-VERSION = "2026-12-16b"
+VERSION = "2026-12-16c"
 
 # ไฟล์ต้นทางรับจากบรรทัดคำสั่งได้ ไม่ส่งมาก็ใช้ manual.md เหมือนเดิม
 #   python3 build-docx.py

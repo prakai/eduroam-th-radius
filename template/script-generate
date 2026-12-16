@@ -598,8 +598,9 @@ def patch_file(path, new, text, dry_run):
     return "write"
 
 
-def set_radiusd_includes(path, dry_run):
-    """Add the two $INCLUDE lines that make freeradius read the eduroam files.
+def set_radiusd(path, dry_run):
+    """Add the two $INCLUDE lines that make freeradius read the eduroam files,
+    and hide passwords in freeradius -X.
 
     Lines are inserted, the rest of the file is never touched: radiusd.conf
     belongs to the Debian package, and its security section protects against
@@ -624,6 +625,45 @@ def set_radiusd_includes(path, dry_run):
                  "Add this line by hand right after it:  %s"
                  % (path, name, hits, line))
             return None
+    # A line that is already active is the choice of the site
+    if not re.search(r"^[ \t]*suppress_secrets[ \t]*=", new, re.M):
+        for pattern, put in (
+                (r"^#[ \t]*suppress_secrets[ \t]*=.*$", "\tsuppress_secrets = yes"),
+                (r"^log[ \t]*\{[ \t]*$", "log {\n\tsuppress_secrets = yes")):
+            if len(re.findall(pattern, new, re.M)) == 1:
+                new = re.sub(pattern, lambda m: put, new, flags=re.M)
+                break
+        else:
+            msg = ("%s has no place for  suppress_secrets = yes  in its log "
+                   "section, so freeradius -X shows passwords. Add it by hand"
+                   % path)
+            if msg not in warnings:         # this function runs twice
+                warn(msg)
+    return patch_file(path, new, text, dry_run)
+
+
+# Number and type as in the dictionary of freeradius 3.2, which marks these
+# attributes itself from 3.2.10 on. suppress_secrets hides marked ones only.
+SECRET_ATTRIBUTES = (("NT-Password", "1058\toctets"),
+                     ("Cleartext-Password", "1100\tstring"),
+                     ("Password-With-Header", "1101\tstring"))
+
+
+def set_dictionary(path, dry_run):
+    """Mark the password attributes as secret in the local dictionary."""
+    if not os.path.exists(path):
+        warn("%s not found, so freeradius -X shows passwords" % path)
+        return "skip"
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    lines = ["ATTRIBUTE\t%s\t%s\tsecret\n" % (name, kind)
+             for name, kind in SECRET_ATTRIBUTES
+             if not re.search(r"^[ \t]*ATTRIBUTE[ \t]+%s[ \t]" % name, text,
+                              re.M | re.I)]
+    if not lines:
+        return "same"
+    new = (text.rstrip("\n") + "\n\n#  eduroam: hide these in freeradius -X, see "
+           "suppress_secrets in radiusd.conf\n" + "".join(lines))
     return patch_file(path, new, text, dry_run)
 
 
@@ -1341,7 +1381,7 @@ def main():
                     continue
         results.append((dst, add_header(text, src)))
 
-    set_radiusd_includes("radiusd.conf", dry_run=True)      # only to check it
+    set_radiusd("radiusd.conf", dry_run=True)      # only to check it
     if errors:
         stop("The configuration cannot be completed. No file was written.")
     for dst, _, _, _ in hand_edited:
@@ -1362,8 +1402,10 @@ def main():
     if not status_secret:
         row("skip", os.path.join("sites-available", "eduroam-status"),
             "no STATUS_SECRET")
-    row(set_radiusd_includes("radiusd.conf", dry_run), "radiusd.conf",
-        "two $INCLUDE lines")
+    row(set_radiusd("radiusd.conf", dry_run), "radiusd.conf",
+        "$INCLUDE, secrets")
+    row(set_dictionary("dictionary", dry_run), "dictionary",
+        "password attributes")
 
     for dst, why in SITE_FILES:
         state = create_site_file(dst, v, dry_run)

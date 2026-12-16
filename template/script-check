@@ -537,6 +537,25 @@ def check_radiusd_include(cd):
             "radiusd.conf includes both eduroam files")
 
 
+def check_hide_passwords(cd):
+    """suppress_secrets hides only what the dictionary marks as secret."""
+    conf = no_comment(read(os.path.join(cd, "radiusd.conf")) or "")
+    words = no_comment(read(os.path.join(cd, "dictionary")) or "")
+    bad = []
+    if (value_of(conf, "suppress_secrets") or "no").lower() not in ("yes", "true", "1"):
+        bad.append("suppress_secrets is not yes in the log section of radiusd.conf")
+    for name in ("NT-Password", "Cleartext-Password", "Password-With-Header"):
+        if not re.search(r"^\s*ATTRIBUTE\s+%s\s+\S+\s+\S+\s+secret\b" % name,
+                         words, re.M | re.I):
+            bad.append("%s is not marked secret in the file dictionary" % name)
+    if bad:
+        add("conf.hide_passwords", WARN, "freeradius -X shows passwords",
+            "\n".join(bad) + "\nRun ./script-generate. It keeps a value of "
+            "suppress_secrets that you set yourself.")
+    else:
+        add("conf.hide_passwords", PASS, "freeradius -X hides passwords")
+
+
 def check_enabled(cd, site):
     """Every eduroam site and module site.conf asks for is enabled, through a
     link to the generated file, and the package sites are not."""
@@ -1129,6 +1148,7 @@ def main():
         ("Template version", lambda: check_template(cd, info)),
         ("Syntax, with freeradius -XC", lambda: check_syntax(cd, info)),
         ("Eduroam files are included", lambda: check_radiusd_include(cd)),
+        ("Passwords in debug output", lambda: check_hide_passwords(cd)),
         ("Enabled sites and modules", lambda: check_enabled(cd, site)),
         ("Realm is the same in every file",
          lambda: check_realm_consistency(cd, realm, info, sub)),

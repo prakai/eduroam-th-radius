@@ -173,7 +173,7 @@ apt install eapoltest -y
 
 cd /etc/freeradius/3.0
 
-VER=2026-12-16b
+VER=2026-12-16c
 wget https://github.com/prakai/eduroam-th-radius/releases/download/$VER/$VER-freeradius-test-tool.tar.gz
 
 tar vxfz $VER-freeradius-test-tool.tar.gz
@@ -188,15 +188,15 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 ```
 cd /etc/freeradius/3.0
 
-VER=2026-12-16b
+VER=2026-12-16c
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
 
 sha256sum -c SHA256SUMS
 --------
-2026-12-16b-freeradius-3-debian-eduroam.tar.gz: OK
-2026-12-16b-freeradius-test-tool.tar.gz: OK
+2026-12-16c-freeradius-3-debian-eduroam.tar.gz: OK
+2026-12-16c-freeradius-test-tool.tar.gz: OK
 ```
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่
@@ -342,10 +342,11 @@ eduroam configuration generator <version>
       write   proxy-eduroam.conf                     realm, NRO servers
       write   clients-eduroam.conf                   NRO secret
       ...
-      write   radiusd.conf                           two $INCLUDE lines
+      write   radiusd.conf                           $INCLUDE, secrets
+      write   dictionary                             password attributes
       write   proxy-local.conf                       your sub-realms
       ...
-      => SUCCESS       12 written
+      => SUCCESS       13 written
 
 [5/7] Enabling sites and modules
       unlink  sites-enabled/default                  replaced by eduroam
@@ -374,7 +375,7 @@ Summary
   [1/7] Reading site.conf               SUCCESS
   [2/7] Checking your values            SUCCESS      2 warnings
   [3/7] Looking for edits made by hand  SUCCESS
-  [4/7] Writing configuration files     SUCCESS      12 written
+  [4/7] Writing configuration files     SUCCESS      13 written
   [5/7] Enabling sites and modules      SUCCESS      5 linked, 2 unlinked
   [6/7] Creating certificates           SUCCESS      4 written, 1 created
   [7/7] Finished                        SUCCESS
@@ -455,7 +456,7 @@ Next steps
 
 *เนื้อหาย่อหน้าต่อไปนี้และคำสั่งถัดจากนั้น สำหรับผู้ที่เลือกไม่ใช้สคริปต์เท่านั้น ผู้ที่รันสคริปต์ตามข้างบนแล้วให้ข้ามไปหัวข้อถัดไปได้เลย*
 
-หากต้องการกรอกเองทุกไฟล์โดยไม่ใช้สคริปต์ ให้สำเนาไฟล์ต้นแบบด้วยคำสั่งต่อไปนี้ เพิ่มบรรทัด `$INCLUDE` ใน `radiusd.conf` ตามตัวอย่างในหัวข้อ 2.9 และกรอกค่าตามหัวข้อ 3.6 และ 4.4 แต่ **ห้ามใช้สองวิธีสลับกันบนเครื่องเดียวกัน**
+หากต้องการกรอกเองทุกไฟล์โดยไม่ใช้สคริปต์ ให้สำเนาไฟล์ต้นแบบด้วยคำสั่งต่อไปนี้ แก้ `radiusd.conf` และ `dictionary` ตามตัวอย่างในหัวข้อ 2.9 และกรอกค่าตามหัวข้อ 3.6 และ 4.4 แต่ **ห้ามใช้สองวิธีสลับกันบนเครื่องเดียวกัน**
 
 >! **ห้ามรันคำสั่งข้างล่างนี้ ถ้ารัน ./script-generate ไปแล้ว**
 >!
@@ -493,11 +494,18 @@ ln -s ../mods-available/cache-eduroam  mods-enabled/
 
 ไฟล์นี้แยกมาเป็นหัวข้อของตัวเอง เพราะเป็นไฟล์ของแพคเกจ freeradius ไม่ใช่ไฟล์ของชุดคอนฟิก การดูแลจึงต่างจากไฟล์อื่น
 
-สคริปต์เพิ่มบรรทัด `$INCLUDE` ให้สองจุด จุดหนึ่งในส่วนพร็อกซีและอีกจุดหนึ่งในส่วนไคลเอนต์ เปิดดูว่าตรงตามนี้
+สคริปต์เพิ่มบรรทัด `$INCLUDE` ให้สองจุด จุดหนึ่งในส่วนพร็อกซีและอีกจุดหนึ่งในส่วนไคลเอนต์ และเปิดใช้ `suppress_secrets` ในส่วน `log` เปิดดูว่าตรงตามนี้
 
 ```
 nano radiusd.conf
 --------
+log {
+...
+	suppress_secrets = yes
+}
+
+...
+
 # PROXY CONFIGURATION
 #
 proxy_requests  = yes
@@ -514,11 +522,21 @@ $INCLUDE clients.conf
 $INCLUDE clients-eduroam.conf
 ```
 
-สองบรรทัดนี้คือสิ่งที่ทำให้ freeradius อ่านไฟล์คุณสมบัติของ eduroam ถ้าขาดไป เดมอนจะเริ่มทำงานได้ตามปกติและ `freeradius -XC` ก็ผ่าน แต่จะไม่รู้จัก realm และไม่รู้จักไคลเอนต์ของ eduroam เลย
+สองบรรทัด `$INCLUDE` คือสิ่งที่ทำให้ freeradius อ่านไฟล์คุณสมบัติของ eduroam ถ้าขาดไป เดมอนจะเริ่มทำงานได้ตามปกติและ `freeradius -XC` ก็ผ่าน แต่จะไม่รู้จัก realm และไม่รู้จักไคลเอนต์ของ eduroam เลย
 
-สคริปต์เพิ่มเฉพาะสองบรรทัดนี้ ไม่ได้นำไฟล์จากที่อื่นมาทับ เพราะ `radiusd.conf` ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS ซึ่งต้องคงไว้
+`suppress_secrets` ทำให้ `freeradius -X` ไม่แสดงรหัสผ่านของผู้ใช้ โดยต้องใช้คู่กับสามบรรทัดที่สคริปต์เพิ่มท้ายไฟล์ `dictionary` ดังนี้
 
-> **ข้อควรรู้** `radiusd.conf` เป็นไฟล์คอนฟิกของแพคเกจ เมื่ออัพเกรดแพคเกจ freeradius ในอนาคต `apt` จะถามว่าจะเก็บไฟล์ที่แก้ไว้หรือใช้ของใหม่ ให้ตอบว่าเก็บของเดิม แล้วรัน `./script-generate` อีกครั้งเพื่อให้แน่ใจว่าสองบรรทัดนั้นยังอยู่
+```
+nano dictionary
+--------
+ATTRIBUTE  NT-Password           1058  octets  secret
+ATTRIBUTE  Cleartext-Password    1100  string  secret
+ATTRIBUTE  Password-With-Header  1101  string  secret
+```
+
+สคริปต์แก้เฉพาะบรรทัดเหล่านี้ ไม่ได้นำไฟล์จากที่อื่นมาทับ เพราะ `radiusd.conf` ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS ซึ่งต้องคงไว้
+
+> **ข้อควรรู้** `radiusd.conf` เป็นไฟล์คอนฟิกของแพคเกจ เมื่ออัพเกรดแพคเกจ freeradius ในอนาคต `apt` จะถามว่าจะเก็บไฟล์ที่แก้ไว้หรือใช้ของใหม่ ให้ตอบว่าเก็บของเดิม แล้วรัน `./script-generate` อีกครั้งเพื่อให้แน่ใจว่าบรรทัดเหล่านั้นยังอยู่ ไฟล์ `dictionary` ก็ทำแบบเดียวกัน
 
 ### 2.10 สร้างไฟล์ Certificate
 
@@ -2709,6 +2727,10 @@ freeradius -X | tee /root/radius-debug.txt
 grep "^(32)" /root/radius-debug.txt    # request number 32 only
 ```
 
+รหัสผ่านของผู้ใช้แสดงเป็น `<<< secret >>>` ถ้าจำเป็นต้องดูค่าจริงเพื่อแก้ปัญหา ให้ใช้ `freeradius -Xx` กับบัญชีทดสอบเท่านั้น
+
+> **ข้อควรระวัง** ให้ถือว่าผลของ `freeradius -X` เป็นความลับ ไม่ส่งให้ผู้อื่นทั้งไฟล์ และลบเมื่อใช้เสร็จ เพราะยังมี NT hash ของผู้ใช้ในบรรทัดที่ `cache-eduroam` เก็บผลการค้นบัญชี ซึ่งใช้ยืนยันตัวตนแบบ MSCHAPv2 ได้เหมือนรหัสผ่าน
+
 ลำดับที่ควรดูในแต่ละคำขอ (ตัวเลขในวงเล็บคือหมายเลขคำขอ ใช้ค้นทุกบรรทัดของคำขอเดียวกัน)
 
 | บรรทัดที่เห็น | ความหมาย |
@@ -2902,6 +2924,7 @@ script-check รายงานเป็นภาษาอังกฤษ เพ
 | tmpl.version | รุ่นของชุดคอนฟิกที่ติดตั้งอยู่ | ไม่พบไฟล์ VERSION ให้ติดตั้งชุดคอนฟิกใหม่ให้ครบ |
 | conf.syntax | ไวยากรณ์คอนฟิกด้วย freeradius -XC | อ่านข้อความที่ -XC แจ้ง แล้วแก้ไฟล์ตามที่ระบุ |
 | conf.radiusd_include | radiusd.conf มีบรรทัด $INCLUDE ของ eduroam ครบทั้งสองบรรทัด ถ้าขาด freeradius จะไม่อ่านไฟล์ของ eduroam โดยที่ freeradius -XC ยังผ่าน | รัน ./script-generate ใหม่ |
+| conf.hide_passwords | freeradius -X ไม่แสดงรหัสผ่านของผู้ใช้ ตรวจ suppress_secrets ใน radiusd.conf และสามบรรทัดในไฟล์ dictionary ถ้าขาดจะขึ้น WARN | รัน ./script-generate ใหม่ ถ้าตั้ง suppress_secrets = no ไว้เอง ให้แก้เป็น yes |
 | conf.realm.consistent | realm ของสถาบันตรงกันครบทุกจุดในคอนฟิก | แก้ค่าที่ site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.realm.certs | อีเมลในไฟล์ใบรับรองลงท้ายด้วย realm ของสถาบัน | แก้ ORG_EMAIL ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.operator_name | Operator-Name เป็นเลข 1 ติดกับ realm | แก้ค่าที่ site.conf แล้วรัน ./script-generate ใหม่ |

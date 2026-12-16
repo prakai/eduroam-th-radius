@@ -94,11 +94,23 @@ authorize {
 		#
 		#  Keep the answer for a few seconds. Never keep a suspended account,
 		#  or one without a password that can be kept: the next request
-		#  would accept the first and refuse the second.
+		#  would accept the first and refuse the second. NT-Hash drops
+		#  leading spaces, so a password that starts with one is not kept.
 		if (&control:Auth-Type[*] == Reject) {
 			noop
 		}
+		elsif (&control:Cleartext-Password =~ /^[[:space:]]/) {
+			noop
+		}
 		elsif (&control:Cleartext-Password || &control:NT-Password || &control:Password-With-Header) {
+			#
+			#  Keep a hash, not the password itself, because freeradius -X
+			#  prints what is kept.
+			if (&control:Cleartext-Password && !&control:NT-Password) {
+				update control {
+					&NT-Password := "0x%{mschap:NT-Hash %{control:Cleartext-Password}}"
+				}
+			}
 			update control {
 				&Cache-Merge := 'no'
 			}

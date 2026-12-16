@@ -228,6 +228,8 @@ tar vxfz $VER-freeradius-3-debian-eduroam.tar.gz
    - `clients-eduroam-sub.conf`
 - คุณสมบัติโมดูล EAP
    - `mods-available/eap-eduroam`
+- การเก็บผลการค้นบัญชีไว้ชั่วคราว
+   - `mods-available/cache-eduroam`
 - บัญชีผู้ใช้แบบไฟล์
    - `mods-available/files-eduroam`
    - `mods-config/files-eduroam/accounting`
@@ -353,7 +355,8 @@ eduroam configuration generator <version>
       skip    sites-enabled/eduroam-status           no STATUS_SECRET
       link    mods-enabled/eap-eduroam               EAP, certificate
       link    mods-enabled/files-eduroam             accounts in a file
-      => SUCCESS       4 linked, 2 unlinked
+      link    mods-enabled/cache-eduroam             one account lookup per login
+      => SUCCESS       5 linked, 2 unlinked
 
 [6/7] Creating certificates
       write   certs/ca.cnf                           name of your CA
@@ -372,7 +375,7 @@ Summary
   [2/7] Checking your values            SUCCESS      2 warnings
   [3/7] Looking for edits made by hand  SUCCESS
   [4/7] Writing configuration files     SUCCESS      12 written
-  [5/7] Enabling sites and modules      SUCCESS      4 linked, 2 unlinked
+  [5/7] Enabling sites and modules      SUCCESS      5 linked, 2 unlinked
   [6/7] Creating certificates           SUCCESS      4 written, 1 created
   [7/7] Finished                        SUCCESS
 
@@ -481,6 +484,7 @@ ln -s ../sites-available/eduroam  sites-enabled/
 ln -s ../sites-available/eduroam-inner-tunnel  sites-enabled/
 ln -s ../mods-available/eap-eduroam  mods-enabled/
 ln -s ../mods-available/files-eduroam  mods-enabled/
+ln -s ../mods-available/cache-eduroam  mods-enabled/
 ```
 
 เมื่อใช้ LDAP หรือ MySQL ให้ทำลิงก์ของ `ldap-eduroam` หรือ `sql-eduroam` ใน `mods-enabled` เพิ่มด้วยวิธีเดียวกัน หลังติดตั้งแพคเกจของโมดูลนั้นแล้ว ส่วนใบรับรองให้สร้างเองตามท้ายหัวข้อ 2.10.1
@@ -723,6 +727,7 @@ eduroam-inner-tunnel -> ../sites-available/eduroam-inner-tunnel
 |---|---|
 | `eap-eduroam` | ทุกกรณี เป็นโมดูลที่ทำ EAP และถือใบรับรองของเซิร์ฟเวอร์ |
 | `files-eduroam` | ทุกกรณี เพราะ `eduroam-inner-tunnel` เรียกโมดูลนี้ไว้ตั้งต้น **ถ้าลบลิงก์นี้ freeradius จะเริ่มบริการไม่ได้** |
+| `cache-eduroam` | ทุกกรณี `eduroam-inner-tunnel` ใช้เก็บผลการค้นบัญชีไว้ 10 วินาที เพื่อให้ค้นครั้งเดียวต่อการล็อกอิน **ถ้าลบลิงก์นี้ freeradius จะเริ่มบริการไม่ได้** |
 | `ldap-eduroam` | `BACKEND=ldap` ดูบทที่ 5 |
 | `sql-eduroam` | `BACKEND=sql` หรือเปิดการเก็บบันทึกการเข้าใช้งานตามหัวข้อ 8.2 |
 
@@ -731,6 +736,7 @@ eduroam-inner-tunnel -> ../sites-available/eduroam-inner-tunnel
 ```
 ls -l /etc/freeradius/3.0/mods-enabled
 --------
+cache-eduroam -> ../mods-available/cache-eduroam
 eap-eduroam -> ../mods-available/eap-eduroam
 files-eduroam -> ../mods-available/files-eduroam
 ```

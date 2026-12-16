@@ -424,13 +424,6 @@ def check_parent(cd, info):
     clients = {}
     for m in re.finditer(r"^client\s+\S+\s*\{(.*?)\n\}", cbody, re.S | re.M):
         clients[address_of(m.group(1))] = value_of(m.group(1), "secret")
-    site = no_comment(read(os.path.join(cd, "sites-available", "eduroam")) or "")
-    guarded = set()
-    for a in re.findall(r"&Packet-Src-IP(?:v6)?-Address\s*==\s*([0-9a-fA-F.:]+)", site):
-        try:
-            guarded.add(str(ipaddress.ip_address(a)))
-        except ValueError:
-            pass
 
     problems, secrets = [], []
     for name, addr, _, secret in servers:
@@ -444,8 +437,6 @@ def check_parent(cd, info):
             secrets.append(clients[addr] or "")
             if clients[addr] != secret:
                 secrets.append(None)        # does not match its own client block
-        if addr not in guarded:
-            problems.append("%s is missing from the loop guard in sites-available/eduroam" % addr)
     if problems:
         add("conf.parent", FAIL, "the main realm server is not configured in every place",
             "\n".join("  - " + p for p in problems)
@@ -653,6 +644,54 @@ def check_backend(cd, site):
                 % (site["BACKEND"], where), "\n".join(missing))
         else:
             add(code, PASS, "accounts are read from " + where)
+
+
+# ---------------------------------------------------------- upstream by name
+
+def check_upstream_name(cd):
+    """The loop guard and the access log know upstream by client shortname."""
+    cid = "conf.upstream_name"
+    site = no_comment(read(os.path.join(cd, "sites-available", "eduroam")) or "")
+    access = no_comment(read(os.path.join(cd, "eduroam-access.conf")) or "")
+    by_name = r'"%\{client:shortname\}" == "([^"]+)"'
+    by_address = r"&Packet-Src-IP(?:v6)?-Address\s*=="
+    names = sorted(set(re.findall(by_name, site + access)))
+    old = [f for f, text in (("sites-available/eduroam", site),
+                             ("eduroam-access.conf", access))
+           if re.search(by_address, text)]
+
+    bad = []
+    if not re.search(by_name + "|" + by_address, site):
+        bad.append("  - the loop guard is missing from sites-available/eduroam")
+    if len(names) > 1:
+        bad.append("  - more than one name is tested: " + ", ".join(names))
+    elif names:
+        want, upstream = names[0], 0
+        for fname in ("clients-eduroam.conf", "clients-local.conf", "clients.conf"):
+            body = no_comment(read(os.path.join(cd, fname)) or "")
+            for c in re.finditer(r"^client\s+(\S+)\s*\{(.*?)\n\}", body, re.S | re.M):
+                # freeradius falls back to the name of the block
+                name = value_of(c.group(2), "shortname") or c.group(1)
+                if fname == "clients-eduroam.conf":
+                    upstream += 1
+                    if name != want:
+                        bad.append("  - %s in %s has shortname %s, not %s"
+                                   % (c.group(1), fname, name, want))
+                elif name == want:
+                    bad.append("  - %s in %s also has shortname %s"
+                               % (c.group(1), fname, want))
+        if not upstream:
+            bad.append("  - no client found in clients-eduroam.conf")
+
+    if bad:
+        add(cid, FAIL, "requests from upstream are not recognised correctly",
+            "\n".join(bad) + "\n  The loop guard and the direction in the access log depend on it.")
+    elif old:
+        add(cid, WARN, "upstream is still recognised by address in " + ", ".join(old),
+            "It was written before 2026-12-16f and has to follow every address change.\n"
+            "Run ./script-generate again.")
+    else:
+        add(cid, PASS, "upstream is recognised by client shortname " + names[0])
 
 
 # ------------------------------------------------------------- access log
@@ -1166,6 +1205,7 @@ def main():
         ("Address family", lambda: check_family(cd, info, sub)),
         ("Sub-realm file", lambda: check_proxy_local(cd)),
         ("Account source", lambda: check_backend(cd, site)),
+        ("Upstream", lambda: check_upstream_name(cd)),
         ("Access log", lambda: check_access_log(cd, site, realm, info)),
         ("Certificates", lambda: check_certs(cd, info)),
         ("Security before going into service", lambda: check_security(cd, info)),

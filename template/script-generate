@@ -81,10 +81,6 @@ PLACEHOLDER_STATUS = "CHANGE-ME-STATUS-SECRET"
 PLACEHOLDER_KEYPW = "CHANGE-ME-KEY-PASSWORD"
 PLACEHOLDER_LDAPPW = "CHANGE-ME-LDAP-PASSWORD"
 
-# Addresses that requests from the eduroam-TH NRO come from (nro1, nro2)
-NRO_ADDRESSES = {"ipv4": ("202.28.112.6", "202.28.197.6"),
-                 "ipv6": ("2001:3c8:e100:1024::6", "2001:3c8:e100:197::6")}
-
 SQL_KEYS = ("SQL_SERVER", "SQL_LOGIN", "SQL_PASSWORD", "SQL_DB")
 # Values each account source needs, and the ones site.conf.example fills in,
 # which therefore do not show that the site wants to use that source
@@ -130,6 +126,9 @@ ACCESS_MYSQL = """\
 #  Upstream is the NRO, or the main realm server when ROLE=sub. A request from
 #  upstream for a realm that is not ours is refused by the loop guard and is
 #  not recorded, because it is none of the three.
+#
+#  Upstream is recognised by the shortname in clients-eduroam.conf, so this file
+#  stays right when an address changes. Give no other client that shortname.
 #
 #  The realm is taken from User-Name, not from &Realm: authorize has set
 #  &Realm to "eduroam" for every guest by now, and it is not set at all when
@@ -585,8 +584,7 @@ def apply_secrets(text, v, status_secret):
         else v["PARENT_SECRET"]
     text = replace_outside_comments(text, PLACEHOLDER_SECRET, peer)
     if role == "sub" and v.get("PARENT_IP"):
-        # Address of the main realm server, used in home_server, in client
-        # and in the loop guard of sites-available/eduroam
+        # Address of the main realm server, used in home_server and in client
         text = replace_outside_comments(text, "xxx.xxx.xxx.xxx", v["PARENT_IP"])
     text = replace_outside_comments(text, PLACEHOLDER_STATUS, status_secret)
     text = replace_outside_comments(text, PLACEHOLDER_KEYPW,
@@ -603,12 +601,10 @@ def access_conf(v):
     """Content of eduroam-access.conf for the chosen ACCESS_LOG."""
     if v.get("ACCESS_LOG", "none") != "sql":
         return ACCESS_NONE
-    family = v["ADDRESS_FAMILY"]
-    attr = ("&Packet-Src-IP-Address" if family == "ipv4"
-            else "&Packet-Src-IPv6-Address")
-    peers = (NRO_ADDRESSES[family] if v.get("ROLE", "main") == "main"
-             else (v["PARENT_IP"],))
-    upstream = " || ".join("%s == %s" % (attr, p) for p in peers)
+    # The shortname that clients-eduroam-main.conf or -sub.conf gives upstream
+    name = ("eduroam-th" if v.get("ROLE", "main") == "main"
+            else "eduroam-" + dash(v["PARENT_REALM"]))
+    upstream = '"%%{client:shortname}" == "%s"' % name
     return (ACCESS_MYSQL.replace("@UPSTREAM@", upstream)
             .replace("@REALM_RE@", esc_dots(v["REALM"])))
 

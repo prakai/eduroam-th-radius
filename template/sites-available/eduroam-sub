@@ -151,22 +151,15 @@ authorize {
 		#  Reaching here means the realm is not this unit's, so the request is forwarded
 		#  to the main realm. If it already came from the main realm server, it would loop.
 		#
-#--BEGIN IPV4--
-		if (&Packet-Src-IP-Address == xxx.xxx.xxx.xxx) {	# [SITE] address of the main realm server
+		#  The main realm is recognised by the shortname in clients-eduroam.conf, so this
+		#  block stays right when an address changes. Give no other client that shortname.
+		#
+		if ("%{client:shortname}" == "eduroam-uxx-ac-th") {
 			update reply {
 				Reply-Message := "This server does not serve the realm of %{User-Name}"
 			}
 			reject
 		}
-#--END IPV4--
-#--BEGIN IPV6--
-#		if (&Packet-Src-IPv6-Address == xxx.xxx.xxx.xxx) {	# [SITE] address of the main realm server
-#			update reply {
-#				Reply-Message := "This server does not serve the realm of %{User-Name}"
-#			}
-#			reject
-#		}
-#--END IPV6--
 
 		update request {
 			Realm := "eduroam"

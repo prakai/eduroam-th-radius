@@ -160,25 +160,15 @@ authorize {
 		#  between the two. The NRO does not normally send outside realms here, but this
 		#  guard is cheap and a loop is one of the hardest faults to track down.
 		#
-		#  The test uses the source address because it is the most reliable value and
-		#  needs no extra module. The generator enables the block for ADDRESS_FAMILY.
+		#  The NRO is recognised by the shortname in clients-eduroam.conf, so this block
+		#  stays right when an address changes. Give no other client that shortname.
 		#
-#--BEGIN IPV4--
-		if (&Packet-Src-IP-Address == 202.28.112.6 || &Packet-Src-IP-Address == 202.28.197.6) {
+		if ("%{client:shortname}" == "eduroam-th") {
 			update reply {
 				Reply-Message := "This server does not serve the realm of %{User-Name}"
 			}
 			reject
 		}
-#--END IPV4--
-#--BEGIN IPV6--
-#		if (&Packet-Src-IPv6-Address == 2001:3c8:e100:1024::6 || &Packet-Src-IPv6-Address == 2001:3c8:e100:197::6) {
-#			update reply {
-#				Reply-Message := "This server does not serve the realm of %{User-Name}"
-#			}
-#			reject
-#		}
-#--END IPV6--
 
 		update request {
 			Realm := "eduroam"

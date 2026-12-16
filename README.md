@@ -37,7 +37,7 @@ cd /etc/freeradius/3.0
 tar czf /root/freeradius-backup-$(date +%F-%H%M).tgz /etc/freeradius
 
 # ดาวน์โหลดและตรวจค่า sha256  เลขรุ่นคือวันที่ออกชุดคอนฟิก ดูได้ที่หน้า Releases
-VER=2026-12-16e
+VER=2026-12-16f
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS

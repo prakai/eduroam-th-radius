@@ -173,7 +173,7 @@ apt install eapoltest -y
 
 cd /etc/freeradius/3.0
 
-VER=2026-12-16e
+VER=2026-12-16f
 wget https://github.com/prakai/eduroam-th-radius/releases/download/$VER/$VER-freeradius-test-tool.tar.gz
 
 tar vxfz $VER-freeradius-test-tool.tar.gz
@@ -188,15 +188,15 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 ```
 cd /etc/freeradius/3.0
 
-VER=2026-12-16e
+VER=2026-12-16f
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
 
 sha256sum -c SHA256SUMS
 --------
-2026-12-16e-freeradius-3-debian-eduroam.tar.gz: OK
-2026-12-16e-freeradius-test-tool.tar.gz: OK
+2026-12-16f-freeradius-3-debian-eduroam.tar.gz: OK
+2026-12-16f-freeradius-test-tool.tar.gz: OK
 ```
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่
@@ -2983,6 +2983,7 @@ script-check รายงานเป็นภาษาอังกฤษ เพ
 | conf.mods_enabled | เปิดโมดูลที่ต้องใช้ครบตาม site.conf | รัน ./script-generate ใหม่ แล้วอ่านคำเตือนถ้ามี |
 | conf.backend_sql | เมื่อ BACKEND มี sql โมดูล sql-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
 | conf.backend_ldap | เมื่อ BACKEND มี ldap โมดูล ldap-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
+| conf.upstream_name | RADIUS Server รู้จักคำขอที่มาจาก NRO หรือ realm หลัก ด้วย shortname ใน clients-eduroam.conf และไม่มีไคลเอนต์อื่นใช้ชื่อซ้ำ | รัน ./script-generate ใหม่ ถ้ามีไคลเอนต์ใน clients-local.conf หรือ clients.conf ใช้ชื่อซ้ำ ให้เปลี่ยนชื่อ |
 | conf.access_log | ค่า ACCESS_LOG เป็น none หรือ sql | แก้ ACCESS_LOG ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.access_include | sites-available/eduroam เรียก eduroam-access.conf ครบสองจุด | รัน ./script-generate ใหม่ ถ้าขาดจุดใดจะไม่มีบันทึกของรายการที่ผ่านหรือที่ถูกปฏิเสธ |
 | conf.access_sql_once | บันทึกหนึ่งแถวต่อการยืนยันตัวตนหนึ่งครั้ง และเป็น realm ของสถาบัน | ลบการเรียก sql-eduroam ที่เพิ่มเองในส่วน post-auth แล้วรัน ./script-generate ใหม่ |

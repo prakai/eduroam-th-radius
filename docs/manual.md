@@ -744,7 +744,7 @@ eduroam-inner-tunnel -> ../sites-available/eduroam-inner-tunnel
 | โมดูลใน `mods-enabled` | เปิดใช้เมื่อ |
 |---|---|
 | `eap-eduroam` | ทุกกรณี เป็นโมดูลที่ทำ EAP และถือใบรับรองของเซิร์ฟเวอร์ |
-| `files-eduroam` | ทุกกรณี เพราะ `eduroam-inner-tunnel` เรียกโมดูลนี้ไว้ตั้งต้น **ถ้าลบลิงก์นี้ freeradius จะเริ่มบริการไม่ได้** |
+| `files-eduroam` | เมื่อ `BACKEND` มี `files` ซึ่งเป็นค่าตั้งต้น **ถ้าลบลิงก์นี้ขณะที่ `BACKEND` ยังมี `files` freeradius จะเริ่มบริการไม่ได้** |
 | `cache-eduroam` | ทุกกรณี `eduroam-inner-tunnel` ใช้เก็บผลการค้นบัญชีไว้ 10 วินาที เพื่อให้ค้นครั้งเดียวต่อการล็อกอิน **ถ้าลบลิงก์นี้ freeradius จะเริ่มบริการไม่ได้** |
 | `ldap-eduroam` | `BACKEND` มี `ldap` อยู่ด้วย ดูบทที่ 5 |
 | `sql-eduroam` | `BACKEND` มี `sql` อยู่ด้วย หรือเปิดการเก็บบันทึกการเข้าใช้งานตามหัวข้อ 8.2 |
@@ -2981,8 +2981,8 @@ script-check รายงานเป็นภาษาอังกฤษ เพ
 | conf.proxy_local | มีไฟล์ proxy-local.conf และถูกเรียกจาก proxy-eduroam.conf | รัน ./script-generate ใหม่ |
 | conf.sites_enabled | เปิดไซต์ของ eduroam ครบตาม site.conf และไม่มีไซต์ default กับ inner-tunnel ของแพคเกจค้างอยู่ | รัน ./script-generate ใหม่ แล้วอ่านคำเตือนถ้ามี |
 | conf.mods_enabled | เปิดโมดูลที่ต้องใช้ครบตาม site.conf | รัน ./script-generate ใหม่ แล้วอ่านคำเตือนถ้ามี |
-| conf.backend_sql | เมื่อ BACKEND=sql โมดูล sql-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
-| conf.backend_ldap | เมื่อ BACKEND=ldap โมดูล ldap-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
+| conf.backend_sql | เมื่อ BACKEND มี sql โมดูล sql-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
+| conf.backend_ldap | เมื่อ BACKEND มี ldap โมดูล ldap-eduroam เปิดอยู่และถูกเรียกใน inner-tunnel | รัน ./script-generate ใหม่ |
 | conf.access_log | ค่า ACCESS_LOG เป็น none หรือ mysql | แก้ ACCESS_LOG ใน site.conf แล้วรัน ./script-generate ใหม่ |
 | conf.access_include | sites-available/eduroam เรียก eduroam-access.conf ครบสองจุด | รัน ./script-generate ใหม่ ถ้าขาดจุดใดจะไม่มีบันทึกของรายการที่ผ่านหรือที่ถูกปฏิเสธ |
 | conf.access_sql_once | บันทึกหนึ่งแถวต่อการยืนยันตัวตนหนึ่งครั้ง และเป็น realm ของสถาบัน | ลบการเรียก sql-eduroam ที่เพิ่มเองในส่วน post-auth แล้วรัน ./script-generate ใหม่ |

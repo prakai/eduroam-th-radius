@@ -72,7 +72,7 @@ ALIGN_BODY = WD_ALIGN_PARAGRAPH.THAI_JUSTIFY
 SIZE_TH = Pt(16)
 SIZE_MONO = Pt(11)
 HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
-VERSION = "2026-12-15c"
+VERSION = "2026-12-16a"
 
 # ไฟล์ต้นทางรับจากบรรทัดคำสั่งได้ ไม่ส่งมาก็ใช้ manual.md เหมือนเดิม
 #   python3 build-docx.py
@@ -95,7 +95,7 @@ def set_lang(el, thai=True):
     lang.set(qn("w:eastAsia"), "th-TH")
     lang.set(qn("w:bidi"), "th-TH")
 
-def style_run(run, mono=False, bold=False):
+def style_run(run, mono=False, bold=False, italic=False):
     f = run.font
     f.name = FONT_MONO if mono else FONT_TH
     f.size = SIZE_MONO if mono else SIZE_TH
@@ -111,9 +111,11 @@ def style_run(run, mono=False, bold=False):
     if szcs is None:
         szcs = OxmlElement("w:szCs"); rpr.append(szcs)
     szcs.set(qn("w:val"), str(int((SIZE_MONO if mono else SIZE_TH).pt * 2)))
+    if italic:
+        run.italic = True
     set_lang(rpr, thai=bool(_THAI.search(run.text)))
 
-def add_para(doc, text, bold=False, mono=False, space_after=6, keep=False):
+def add_para(doc, text, bold=False, mono=False, space_after=6, keep=False, italic=False):
     p = doc.add_paragraph()
     pf = p.paragraph_format
     # บล็อกคำสั่งต้องชิดซ้ายเสมอ ห้ามจัดกระจาย เพราะจะยืดช่องว่างในคำสั่งจนคัดลอกไปใช้ผิด
@@ -125,8 +127,13 @@ def add_para(doc, text, bold=False, mono=False, space_after=6, keep=False):
         pf.keep_with_next = True
     if text:
         run = p.add_run(text if mono else insert_zwsp(text))
-        style_run(run, mono=mono, bold=bold)
+        style_run(run, mono=mono, bold=bold, italic=italic)
     return p
+
+# ระยะเยื้องบรรทัดแรกของย่อหน้า เท่ากับหนึ่งแท็บ ตามหลักการของเอกสารภาษาไทย
+INDENT = Cm(1.27)
+# ย่อหน้าที่เป็นตัวหนาทั้งย่อหน้าถือเป็นหัวข้อย่อย ไม่เยื้องและให้เกาะกับย่อหน้าถัดไป
+PSEUDO_HEAD = re.compile(r"^\*\*[^*]+\*\*$")
 
 NOTE_FILL = "EDF3F8"      # พื้นหลังอ่อน ๆ ของกรอบหมายเหตุ
 NOTE_LINE = "7F9DB9"      # สีเส้นกรอบ
@@ -209,6 +216,10 @@ def add_inline(doc, md, space_after=6):
     pf.alignment = ALIGN_BODY
     pf.space_after = Pt(space_after)
     pf.line_spacing = 1.0
+    if PSEUDO_HEAD.match(md.strip()):
+        pf.keep_with_next = True
+    else:
+        pf.first_line_indent = INDENT
     return emit_runs(p, md)
 
 # ระยะเยื้องของรายการ ระดับ 1 และ 2  HANG คือระยะแขวนให้บรรทัดที่ตัดลงมาตรงกับข้อความ
@@ -281,7 +292,7 @@ def add_cover(doc, title, subtitle):
         if not text:
             continue
         p = doc.add_paragraph()
-        p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.space_before = Pt(before)
         p.paragraph_format.space_after = Pt(after)
         r = p.add_run(insert_zwsp(text))
@@ -294,6 +305,7 @@ def add_toc(doc, heads):
     p = doc.add_paragraph()
     p.paragraph_format.page_break_before = True
     p.paragraph_format.space_after = Pt(10)
+    p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = p.add_run("สารบัญ")
     style_run(r, bold=True)
     set_size(r, 22)
@@ -438,6 +450,7 @@ for lvl in (2, 3):
     tf.tab_stops.add_tab_stop(Cm(17.0), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
 
 FENCE = chr(96) * 3
+SEPARATOR = re.compile(r"^-{4,}$")
 
 # หัวข้อระดับ 1 บนสุดและหัวข้อระดับ 2 ที่ไม่มีเลขซึ่งตามมา คือชื่อเรื่องและชื่อรองของหน้าปก
 heads, fenced = [], False
@@ -480,9 +493,14 @@ while i < len(lines):
             i += 1
         i += 1
         code_count += 1
+        # บรรทัดเส้นคั่นเป็นจุดแบ่งระหว่างคำสั่งที่ให้รันกับผลลัพธ์หรือเนื้อไฟล์
+        # ส่วนที่อยู่หลังเส้นคั่นไม่ใช่สิ่งที่ผู้ใช้ต้องพิมพ์ จึงแสดงเป็นตัวเอียง
+        shown = next((n for n, cl in enumerate(buf) if SEPARATOR.match(cl.strip())),
+                     len(buf))
         for n, cl in enumerate(buf):
             p = add_para(doc, cl if cl else " ", mono=True,
-                         space_after=(6 if n == len(buf) - 1 else 0))
+                         space_after=(6 if n == len(buf) - 1 else 0),
+                         italic=(n >= shown))
             shade(p)
         continue
 
@@ -543,7 +561,9 @@ while i < len(lines):
         if head_count == 0:
             p.paragraph_format.page_break_before = True     # เนื้อหาขึ้นหน้าใหม่ต่อจากสารบัญ
         pf = p.paragraph_format
-        pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        # ชื่อเอกสารและชื่อบทจัดกลาง หัวข้อย่อยในบทชิดซ้าย
+        pf.alignment = (WD_ALIGN_PARAGRAPH.CENTER if lvl <= 2
+                        else WD_ALIGN_PARAGRAPH.LEFT)
         pf.space_before = Pt(18 if lvl == 1 else (14 if lvl == 2 else 10))
         pf.space_after = Pt(6)
         pf.keep_with_next = True

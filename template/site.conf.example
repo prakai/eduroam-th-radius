@@ -125,7 +125,8 @@ STATUS_SECRET=
 #----------------------------------------------------------------------
 
 # files = the users file, for testing only
-# ldap  = LDAP, or Active Directory over LDAP
+# ldap  = LDAP server that lets freeradius read the NT hash. Not Active
+#         Directory, which never gives out passwords: use nps for that
 # sql   = MySQL or MariaDB
 # nps   = Microsoft NPS
 #
@@ -134,18 +135,23 @@ STATUS_SECRET=
 # first (freeradius-ldap or freeradius-mysql): freeradius does not start when
 # a module is enabled without its package.
 # Changing back to another source works the same way.
+#
+# The values below go into the module files whatever BACKEND is. To look up
+# accounts in several sources, fill in the values of each one and enable its
+# block in sites-available/eduroam-inner-tunnel by hand (see the manual, the
+# section on using several account sources). Fill in a source completely or
+# leave it as it is here: the generator stops when one is filled in halfway.
 BACKEND=files
 
-# BACKEND=ldap only
+# LDAP
 LDAP_SERVER=
 LDAP_IDENTITY=
 LDAP_PASSWORD=
 LDAP_BASEDN=
-# Attribute holding the user name. Usually uid on OpenLDAP and
-# sAMAccountName on Active Directory.
+# Attribute holding the user name, usually uid
 LDAP_USER_ATTR=uid
 
-# BACKEND=sql, or ACCESS_LOG=mysql below
+# MySQL or MariaDB, also used by ACCESS_LOG=mysql below
 # When the database runs on this machine use localhost or 127.0.0.1, whichever
 # the database user was created for: 'radius'@'localhost' and
 # 'radius'@'127.0.0.1' are two different users in MySQL.
@@ -153,7 +159,7 @@ SQL_SERVER=localhost
 SQL_LOGIN=
 SQL_PASSWORD=
 SQL_DB=radius
-# BACKEND=sql only. How the username column of radcheck is written:
+# How the username column of radcheck is written:
 #   no  = user              (the default, as in the manual)
 #   yes = user@uxx.ac.th
 # When this is wrong every account is refused and freeradius -XC still passes.

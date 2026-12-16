@@ -540,17 +540,18 @@ def check_radiusd_include(cd):
 def check_enabled(cd, site):
     """Every eduroam site and module site.conf asks for is enabled, through a
     link to the generated file, and the package sites are not."""
-    sql = site.get("BACKEND") == "sql" or site.get("ACCESS_LOG") == "mysql"
     tunnel = no_comment(read(os.path.join(cd, "sites-available",
                                           "eduroam-inner-tunnel")) or "")
+    called = lambda name: bool(re.search(r"^\s*%s\b" % name, tunnel, re.M))
     status = os.path.lexists(os.path.join(cd, "sites-enabled", "eduroam-status"))
     wanted = {
         "sites": ["eduroam", "eduroam-inner-tunnel"]
         + ["eduroam-status"] * bool(site.get("STATUS_SECRET")),
         "mods": ["eap-eduroam"]
-        + ["files-eduroam"] * bool(re.search(r"^\s*files-eduroam\b", tunnel, re.M))
-        + ["ldap-eduroam"] * (site.get("BACKEND") == "ldap")
-        + ["sql-eduroam"] * sql,
+        + ["files-eduroam"] * called("files-eduroam")
+        + ["ldap-eduroam"] * (site.get("BACKEND") == "ldap" or called("ldap-eduroam"))
+        + ["sql-eduroam"] * (site.get("BACKEND") == "sql" or called("sql-eduroam")
+                             or site.get("ACCESS_LOG") == "mysql"),
     }
     for kind, word in (("sites", "site"), ("mods", "module")):
         code, bad = "conf.%s_enabled" % kind, []

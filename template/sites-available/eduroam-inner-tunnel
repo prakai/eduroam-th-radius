@@ -63,16 +63,16 @@ authorize {
 		}
 
 		#
-		#  for LDAP module.
-		#ldap-eduroam {
+		#  for MySQL or sql module.
+		#sql-eduroam {
 		#	# return if match
 		#	ok = return
 		#	updated = return
 		#}
 
 		#
-		#  for MySQL or sql module.
-		#sql-eduroam {
+		#  for LDAP module.
+		#ldap-eduroam {
 		#	# return if match
 		#	ok = return
 		#	updated = return

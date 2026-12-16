@@ -86,6 +86,12 @@ NRO_ADDRESSES = {"ipv4": ("202.28.112.6", "202.28.197.6"),
                  "ipv6": ("2001:3c8:e100:1024::6", "2001:3c8:e100:197::6")}
 
 SQL_KEYS = ("SQL_SERVER", "SQL_LOGIN", "SQL_PASSWORD", "SQL_DB")
+# Values each account source needs, and the ones site.conf.example fills in,
+# which therefore do not show that the site wants to use that source
+SOURCE_KEYS = {"sql": SQL_KEYS,
+               "ldap": ("LDAP_SERVER", "LDAP_IDENTITY", "LDAP_PASSWORD",
+                        "LDAP_BASEDN")}
+PRESET = {"SQL_SERVER": "localhost", "SQL_DB": "radius"}
 
 # sql_user_name in queries-eduroam.conf for each SQL_USER_WITH_REALM
 SQL_USER_NAME = {"no": "%{%{Stripped-User-Name}:-%{%{User-Name}:-DEFAULT}}",
@@ -354,16 +360,27 @@ def validate(v):
     if backend == "files":
         warn("BACKEND=files uses the users file, which is for testing only. "
              "Switch to ldap, sql or nps before going into service.")
-    if backend == "ldap":
-        for key in ("LDAP_SERVER", "LDAP_IDENTITY", "LDAP_PASSWORD", "LDAP_BASEDN"):
-            if not v.get(key):
-                fail("BACKEND=ldap requires %s" % key)
-    if backend == "sql":
-        for key in SQL_KEYS:
-            if not v.get(key):
-                fail("BACKEND=sql requires %s" % key)
-        if v.get("SQL_USER_WITH_REALM", "no") not in SQL_USER_NAME:
-            fail("SQL_USER_WITH_REALM must be yes or no")
+    access = v.get("ACCESS_LOG", "none")
+    if access not in ("none", "mysql"):
+        fail("ACCESS_LOG must be none or mysql, not %s" % (access or "empty"))
+    # The values go into the module files whatever BACKEND is, so a source
+    # that is filled in halfway is an error even when BACKEND is another one
+    for name, keys in SOURCE_KEYS.items():
+        missing = missing_values(v, name)
+        if backend == name:
+            for key in missing:
+                fail("BACKEND=%s requires %s" % (name, key))
+        elif name == "sql" and access == "mysql":
+            for key in missing:
+                fail("ACCESS_LOG=mysql requires %s, even when BACKEND is not sql" % key)
+        elif missing and any(v.get(key, "") not in ("", PRESET.get(key))
+                             for key in keys):
+            fail("%s %s empty although other %s_ values are filled in. Fill in "
+                 "all of %s, or clear them if you do not use this source yet"
+                 % (", ".join(missing), "is" if len(missing) == 1 else "are",
+                    name.upper(), ", ".join(keys)))
+    if v.get("SQL_USER_WITH_REALM", "no") not in SQL_USER_NAME:
+        fail("SQL_USER_WITH_REALM must be yes or no")
     if backend == "nps":
         for key in ("NPS_IP", "NPS_SECRET"):
             if not v.get(key):
@@ -372,14 +389,6 @@ def validate(v):
             ipaddress.ip_address(v.get("NPS_IP") or "::")
         except ValueError:
             fail("NPS_IP must be an IP address, not %s" % v["NPS_IP"])
-
-    access = v.get("ACCESS_LOG", "none")
-    if access not in ("none", "mysql"):
-        fail("ACCESS_LOG must be none or mysql, not %s" % (access or "empty"))
-    if access == "mysql" and backend != "sql":
-        for key in SQL_KEYS:
-            if not v.get(key):
-                fail("ACCESS_LOG=mysql requires %s, even when BACKEND is not sql" % key)
 
     # Example values left unchanged would put another site's name on the
     # certificate your users see.
@@ -638,47 +647,86 @@ def patch_access_query(path, dry_run):
     return patch_file(path, new, text, dry_run)
 
 
-def set_account_lookup(path, backend, dry_run):
-    """Call the module of BACKEND in eduroam-inner-tunnel, and only that one.
+def missing_values(v, name):
+    """The site.conf values of the source ldap or sql that are still empty."""
+    return [key for key in SOURCE_KEYS[name] if not v.get(key)]
 
-    Only the two blocks are touched. A block this script enabled carries
-    MARKED_LOOKUP, and is commented out again when BACKEND changes. A block
-    without the mark was enabled by the site, perhaps to use two sources
-    together, so it stays and is only reported.
+
+def comment_calls(text, module, wanted):
+    """Comment out the calls of module for which wanted(first line) is true.
+    A call is one line, or a block that ends where its braces close."""
+    out, indent, depth = [], None, 0
+    for line in text.split("\n"):
+        code = line.split("#")[0]
+        if indent is None and re.match(r"[ \t]*%s\b" % module, line) \
+                and wanted(line):
+            indent = re.match(r"[ \t]*", line).group(0)
+            line = line.replace(MARKED_LOOKUP, "")
+        if indent is None:
+            out.append(line)
+            continue
+        depth += code.count("{") - code.count("}")
+        if line.startswith(indent):
+            line = line[len(indent):]
+        else:               # kept off the # so that only the last line is  #}
+            line = ("\t" if depth > 0 else "") + line.lstrip()
+        out.append(indent + "#" + line)
+        if depth <= 0:
+            indent, depth = None, 0
+    return "\n".join(out)
+
+
+def set_account_lookup(path, v, dry_run):
+    """Call the module of BACKEND in eduroam-inner-tunnel.
+
+    Only the ldap and sql blocks are touched. A block this script enabled
+    carries MARKED_LOOKUP, and is commented out again when BACKEND changes. A
+    block without the mark was enabled by the site, to use several sources
+    together. It stays when site.conf has the values of that source. Without
+    them the module would point nowhere and refuse good accounts, so then the
+    block is commented out and the site is told.
+
+    Returns the state, and the text of the file as it is after a real run.
     """
+    backend = v["BACKEND"]
     if not os.path.exists(path):
-        if backend in ("sql", "ldap"):
+        if backend in SOURCE_KEYS:
             fail("%s not found, so BACKEND=%s cannot work" % (path, backend))
-        return None
+        return None, ""
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
     new = text
-    for name in ("ldap", "sql"):
+    for name in SOURCE_KEYS:
         module = name + "-eduroam"
-        active = re.search(r"^[ \t]*%s\b" % module, new, re.M)
-        if name == backend and not active:
+        if name != backend:
+            new = comment_calls(new, module, lambda line: MARKED_LOOKUP in line)
+            missing = missing_values(v, name)
+            if not tunnel_calls(new, module):
+                continue
+            if not missing:
+                notes.append("%s also looks up accounts with %s. That block was "
+                             "enabled by hand and stays." % (path, module))
+                continue
+            new = comment_calls(new, module, lambda line: True)
+            warn("%s calls %s, but %s %s empty in site.conf, so that block %s "
+                 "commented out again. Fill %s in, remove the # marks and "
+                 "run ./script-generate to look up accounts there as well."
+                 % (path, module, ", ".join(missing),
+                    "is" if len(missing) == 1 else "are",
+                    "would be" if dry_run else "was",
+                    "it" if len(missing) == 1 else "them"))
+        elif not tunnel_calls(new, module):
             new, hits = re.subn(
-                r"^[ \t]*#%s \{\n(?:[ \t]*#[ \t].*\n)*[ \t]*#\}$" % module,
-                lambda m: uncomment(m.group(0)).replace("{", "{" + MARKED_LOOKUP, 1),
+                r"^[ \t]*#%s[ \t]*\{.*\n(?:[ \t]*#.*\n)*?[ \t]*#\}[ \t]*$" % module,
+                lambda m: re.sub(r"\{.*", lambda _: "{" + MARKED_LOOKUP,
+                                 uncomment(m.group(0)), count=1),
                 new, flags=re.M)
             if hits != 1:
                 fail("%s should have exactly one commented-out %s block, found "
                      "%d. Add the call by hand, see the manual, the chapter on "
                      "this account source" % (path, module, hits))
-                return None
-        elif name != backend and active:
-            new, hits = re.subn(
-                r"^([ \t]*)%s \{%s\n(?:\1.*\n)*?\1\}$"
-                % (module, re.escape(MARKED_LOOKUP)),
-                lambda m: re.sub("^" + m.group(1), m.group(1) + "#",
-                                 m.group(0).replace(MARKED_LOOKUP, "", 1),
-                                 flags=re.M),
-                new, flags=re.M)
-            if hits != 1:
-                warn("%s still looks up accounts with %s although BACKEND is %s. "
-                     "Comment that block out if it is no longer wanted."
-                     % (path, module, backend))
-    return patch_file(path, new, text, dry_run)
+                return None, text
+    return patch_file(path, new, text, dry_run), new
 
 
 def set_sql_user_name(path, with_realm, dry_run):
@@ -735,12 +783,8 @@ def disable_package_site(name, dry_run):
     return "unlink"
 
 
-def tunnel_calls(module):
-    path = os.path.join("sites-available", "eduroam-inner-tunnel")
-    if not os.path.exists(path):
-        return False
-    with open(path, encoding="utf-8") as fh:
-        return bool(re.search(r"^[ \t]*%s\b" % module, fh.read(), re.M))
+def tunnel_calls(text, module):
+    return bool(re.search(r"^[ \t]*%s\b" % module, text, re.M))
 
 
 # ---------------------------------------------------------- certificate files
@@ -894,7 +938,7 @@ def create_certs(v, dry_run):
              "Run  apt install make  and then ./script-generate again")
         return "skip", "make is not installed"
     if dry_run:
-        return "cert", "would be created"
+        return "cert", "by certs/bootstrap"
 
     before = set(os.listdir("certs"))
     p = subprocess.run(["bash", "bootstrap"], cwd="certs", text=True,
@@ -944,6 +988,9 @@ STEPS = ("Reading site.conf",
          "Finished")
 CHANGES = (("write", "written"), ("link", "linked"), ("unlink", "unlinked"),
            ("cert", "created"))
+WOULD = {"write": "would write", "link": "would link",
+         "unlink": "would unlink", "cert": "would create"}
+rehearsal = False   # --dry-run
 finished = []       # (status, detail) of each step that has ended
 tally = {}          # how many rows of each state the current step has shown
 warned = 0          # how many warnings there were when the step began
@@ -958,6 +1005,8 @@ def step():
 
 def row(state, name, why=""):
     tally[state] = tally.get(state, 0) + 1
+    if rehearsal:
+        state = "%-12s" % WOULD.get(state, state)
     say(("      %-6s  %-38s %s" % (state, name, why)).rstrip())
 
 
@@ -971,7 +1020,8 @@ def end_step(status, detail=""):
 
 def end_changes(dry_run):
     """End a step that writes: the status follows from the rows it showed."""
-    detail = ", ".join("%d %s" % (tally[state], word)
+    detail = ", ".join("%d %s" % (tally[state], WOULD[state].replace("would", "to")
+                                  if dry_run else word)
                        for state, word in CHANGES if tally.get(state))
     end_step("UNCHANGED" if not detail else
              "WOULD CHANGE" if dry_run else "SUCCESS", detail)
@@ -1010,9 +1060,9 @@ def show_settings(v):
     if role == "sub":
         say("      main realm      %s at %s" % (get("PARENT_REALM"), get("PARENT_IP")))
     say("      accounts from   %s" % backend)
-    if backend == "ldap":
+    if v.get("LDAP_SERVER"):
         say("      LDAP            %s, base %s" % (get("LDAP_SERVER"), get("LDAP_BASEDN")))
-    if backend == "sql" or v.get("ACCESS_LOG") == "mysql":
+    if v.get("SQL_LOGIN"):
         say("      database        %s at %s, login %s"
             % (get("SQL_DB"), get("SQL_SERVER"), get("SQL_LOGIN")))
     if backend == "nps":
@@ -1026,14 +1076,14 @@ def show_settings(v):
 def show_checked(v):
     """Step 2. Name what was checked, and what was not and why."""
     role, backend = v.get("ROLE", "main"), v["BACKEND"]
-    sql = backend == "sql" or v.get("ACCESS_LOG") == "mysql"
     row("ok", "REALM, ADDRESS_FAMILY, BACKEND")
     row("ok", "CA_KEY_PASSWORD, SERVER_KEY_PASSWORD", "set")
     for used, keys, why in (
             (role == "main", "NRO_SECRET", "role is %s" % role),
             (role == "sub", "PARENT_*", "role is %s" % role),
-            (backend == "ldap", "LDAP_*", "BACKEND is %s" % backend),
-            (sql, "SQL_*", "BACKEND is %s and the access log is off" % backend),
+            (not missing_values(v, "ldap"), "LDAP_*", "BACKEND is %s" % backend),
+            (not missing_values(v, "sql"), "SQL_*",
+             "BACKEND is %s and the access log is off" % backend),
             (backend == "nps", "NPS_*", "BACKEND is %s" % backend)):
         if used:
             empty = keys == "NRO_SECRET" and not v.get(keys)
@@ -1041,13 +1091,12 @@ def show_checked(v):
         else:
             row("skip", keys, "not needed, " + why)
     for w in warnings:
-        say("      warn    %s" % w)
+        say("      %-*s  %s" % (12 if rehearsal else 6, "warn", w))
 
 
 def describe(dst, v):
     """One short phrase on what a file holds, shown beside its name."""
     role, backend = v.get("ROLE", "main"), v["BACKEND"]
-    access = v.get("ACCESS_LOG", "none")
     nps = ", and the NPS" if backend == "nps" else ""
     unused = "not in use, BACKEND is %s" % backend
     return {
@@ -1060,10 +1109,12 @@ def describe(dst, v):
         "eduroam-realm-checks.conf": "refuse malformed and unsuitable realms",
         "eap-eduroam": "server key password",
         "eduroam-status": "status server secret",
-        "ldap-eduroam": "LDAP connection" if backend == "ldap" else unused,
+        "ldap-eduroam": "LDAP connection"
+        if not missing_values(v, "ldap") else unused,
         "sql-eduroam": "database connection"
-        if backend == "sql" or access == "mysql" else unused,
-        "eduroam-access.conf": "access log is off" if access != "mysql"
+        if not missing_values(v, "sql") else unused,
+        "eduroam-access.conf": "access log is off"
+        if v.get("ACCESS_LOG", "none") != "mysql"
         else "access log to the database",
     }.get(os.path.basename(dst), "")
 
@@ -1123,23 +1174,22 @@ def create_site_file(dst, v, dry_run):
     return "write"
 
 
-def next_steps(v, cert_state):
+def next_steps(v, cert_state, uses_ldap, uses_sql):
     """Commands still to be run, in order. Leaves out what is already done."""
     backend = v["BACKEND"]
     access_log = v.get("ACCESS_LOG", "none") == "mysql"
     todo = []
-    for used, package in ((backend == "sql" or access_log, "freeradius-mysql"),
-                          (backend == "ldap", "freeradius-ldap")):
+    for used, package in ((uses_sql, "freeradius-mysql"),
+                          (uses_ldap, "freeradius-ldap")):
         if used:
             todo.append("apt install %s -y     if it is not installed yet.\n"
                         "freeradius does not start without it" % package)
     if access_log:
         todo.append("Create the eduroam_access table if it does not exist, and set\n"
                     "ACCESS_LOG=mysql on every server of this realm")
-    if backend == "ldap":
-        if not os.path.exists(os.path.join("certs", "ldap-ca.pem")):
-            todo.append("Put the CA certificate of the LDAP server at certs/ldap-ca.pem")
-    elif backend == "nps":
+    if uses_ldap and not os.path.exists(os.path.join("certs", "ldap-ca.pem")):
+        todo.append("Put the CA certificate of the LDAP server at certs/ldap-ca.pem")
+    if backend == "nps":
         todo.append("Register this server as a RADIUS client on the NPS, with the\n"
                     "same secret as NPS_SECRET")
     elif backend == "files":
@@ -1155,9 +1205,9 @@ def next_steps(v, cert_state):
 
 
 def main():
-    global quiet
+    global quiet, rehearsal
     args = sys.argv[1:]
-    dry_run = "--dry-run" in args
+    dry_run = rehearsal = "--dry-run" in args
     force = "--force" in args
     quiet = "--quiet" in args
     confdir = "/etc/freeradius/3.0"
@@ -1327,11 +1377,14 @@ def main():
     # not affected by a hand edit elsewhere.
     tunnel = os.path.join("sites-available", "eduroam-inner-tunnel")
     backend = v["BACKEND"]
-    state = set_account_lookup(tunnel, backend, dry_run)
+    state, tunnel_text = set_account_lookup(tunnel, v, dry_run)
+    uses_ldap = backend == "ldap" or tunnel_calls(tunnel_text, "ldap-eduroam")
+    sql_accounts = backend == "sql" or tunnel_calls(tunnel_text, "sql-eduroam")
+    uses_sql = sql_accounts or access_log
     if state:
         row(state, tunnel, "look up accounts with %s-eduroam" % backend
             if backend in ("sql", "ldap") else "account lookup for BACKEND=%s" % backend)
-    if backend == "sql" and "SQL_USER_WITH_REALM" in v:
+    if sql_accounts and "SQL_USER_WITH_REALM" in v:
         state = set_sql_user_name(queries, v["SQL_USER_WITH_REALM"], dry_run)
         if state:
             row(state, os.path.basename(queries),
@@ -1378,12 +1431,12 @@ def main():
             # Enabled whenever eduroam-inner-tunnel calls it, which it does for
             # every BACKEND as shipped: freeradius refuses to start otherwise
             ("mods", "files-eduroam",
-             backend == "files" or tunnel_calls("files-eduroam"),
+             backend == "files" or tunnel_calls(tunnel_text, "files-eduroam"),
              "accounts in a file"),
-            ("mods", "ldap-eduroam", backend == "ldap", "accounts in LDAP"),
-            ("mods", "sql-eduroam", backend == "sql" or access_log,
-             "database, for accounts" if backend == "sql" and not access_log else
-             "database, for the access log" if backend != "sql" else
+            ("mods", "ldap-eduroam", uses_ldap, "accounts in LDAP"),
+            ("mods", "sql-eduroam", uses_sql,
+             "database, for accounts" if not access_log else
+             "database, for the access log" if not sql_accounts else
              "database, for accounts and the access log")):
         link = os.path.join(kind + "-enabled", name)
         if used:
@@ -1399,7 +1452,7 @@ def main():
                      "Set STATUS_SECRET to keep using it, or turn it off:  rm %s"
                      % (link, "the public example secret" if example else
                         "the secret it has", link))
-        elif os.path.lexists(link) and not tunnel_calls(name):
+        elif os.path.lexists(link):
             warn("%s is enabled but nothing in site.conf uses it. Remove the link "
                  "if it is no longer needed:  rm %s" % (link, link))
     end_changes(dry_run)
@@ -1444,7 +1497,7 @@ def main():
     step()
     changed = any(status == "SUCCESS" for status, _ in finished[3:])
     if dry_run:
-        say("      nothing was written, run again without --dry-run")
+        say("      nothing was written")
     elif changed:
         say("      copies of replaced files: /root/freeradius-template-backup")
     else:
@@ -1462,8 +1515,16 @@ def main():
         for n in notes:
             say("  - %s" % n)
 
+    if dry_run:
+        say("\nDRY RUN - nothing was changed\n\n"
+            "To apply the changes listed above, run the same command without "
+            "--dry-run\n\n    %s\n\n"
+            "The real run then prints the next steps to take."
+            % " ".join([sys.argv[0]] + [a for a in args if a != "--dry-run"]))
+        return
+
     say("\nNext steps")
-    for n, text in enumerate(next_steps(v, cert_state), 1):
+    for n, text in enumerate(next_steps(v, cert_state, uses_ldap, uses_sql), 1):
         say("  %d. %s" % (n, text.replace("\n", "\n     ")))
 
 

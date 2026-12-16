@@ -35,52 +35,75 @@ authorize {
 	}
 
 	#
-	#  The "suffix" module takes care of stripping the domain
-	#  (e.g. "@example.com") from the User-Name attribute.
-	suffix
-
-	#
-	# Strip User-Name within realm.
-	if ("%{request:User-Name}" =~ /^(.*)@(.*)/) {
-		update request {
-			Stripped-User-Name := "%{1}"
-			Realm := NULL
-		}
-		update control {
-			Proxy-To-Realm := LOCAL
-		}
+	#  Use what was found for this user a moment ago, if anything.
+	#  See mods-available/cache-eduroam.
+	update control {
+		&Cache-Read-Only := 'yes'
 	}
-
-	#
-	# Group of authorize modules.
-	group {
+	cache-eduroam
+	if (notfound) {
 		#
-		#  Read the 'users-eduroam' file.
-		files-eduroam {
-			# return if match
-			ok = return
-			updated = return
+		#  The "suffix" module takes care of stripping the domain
+		#  (e.g. "@example.com") from the User-Name attribute.
+		suffix
+
+		#
+		# Strip User-Name within realm.
+		if ("%{request:User-Name}" =~ /^(.*)@(.*)/) {
+			update request {
+				Stripped-User-Name := "%{1}"
+				Realm := NULL
+			}
+			update control {
+				Proxy-To-Realm := LOCAL
+			}
 		}
 
 		#
-		#  for MySQL or sql module.
-		#sql-eduroam {
-		#	# return if match
-		#	ok = return
-		#	updated = return
-		#}
+		# Group of authorize modules.
+		group {
+			#
+			#  Read the 'users-eduroam' file.
+			files-eduroam {
+				# return if match
+				ok = return
+				updated = return
+			}
+
+			#
+			#  for MySQL or sql module.
+			#sql-eduroam {
+			#	# return if match
+			#	ok = return
+			#	updated = return
+			#}
+
+			#
+			#  for LDAP module.
+			#ldap-eduroam {
+			#	# return if match
+			#	ok = return
+			#	updated = return
+			#}
+
+			#
+			# return reject if not match any modules.
+			notfound = reject
+		}
 
 		#
-		#  for LDAP module.
-		#ldap-eduroam {
-		#	# return if match
-		#	ok = return
-		#	updated = return
-		#}
-
-		#
-		# return reject if not match any modules.
-		notfound = reject
+		#  Keep the answer for a few seconds. Never keep a suspended account,
+		#  or one without a password that can be kept: the next request
+		#  would accept the first and refuse the second.
+		if (&control:Auth-Type[*] == Reject) {
+			noop
+		}
+		elsif (&control:Cleartext-Password || &control:NT-Password || &control:Password-With-Header) {
+			update control {
+				&Cache-Merge := 'no'
+			}
+			cache-eduroam
+		}
 	}
 
 	#

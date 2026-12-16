@@ -173,7 +173,7 @@ apt install eapoltest -y
 
 cd /etc/freeradius/3.0
 
-VER=2026-12-16a
+VER=2026-12-16b
 wget https://github.com/prakai/eduroam-th-radius/releases/download/$VER/$VER-freeradius-test-tool.tar.gz
 
 tar vxfz $VER-freeradius-test-tool.tar.gz
@@ -188,15 +188,15 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 ```
 cd /etc/freeradius/3.0
 
-VER=2026-12-16a
+VER=2026-12-16b
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
 
 sha256sum -c SHA256SUMS
 --------
-2026-12-16a-freeradius-3-debian-eduroam.tar.gz: OK
-2026-12-16a-freeradius-test-tool.tar.gz: OK
+2026-12-16b-freeradius-3-debian-eduroam.tar.gz: OK
+2026-12-16b-freeradius-test-tool.tar.gz: OK
 ```
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่
@@ -462,7 +462,7 @@ Next steps
 >!
 >! ถ้าเผลอรันไปแล้ว แก้ได้โดยรัน ./script-generate อีกครั้ง ค่าทั้งหมดจะถูกเติมกลับจาก site.conf
 
-```
+```norun
 cp proxy-eduroam-main.conf  proxy-eduroam.conf
 cp clients-eduroam-main.conf  clients-eduroam.conf
 cp sites-available/eduroam-main  sites-available/eduroam
@@ -474,7 +474,7 @@ cp -n template-pristine/mods-config/files-eduroam/authorize  mods-config/files-e
 
 จากนั้นยกเลิกไซต์ของแพคเกจ แล้วเปิดใช้ไซต์และโมดูลของ eduroam
 
-```
+```norun
 rm sites-enabled/default sites-enabled/inner-tunnel
 
 ln -s ../sites-available/eduroam  sites-enabled/
@@ -623,7 +623,7 @@ commonName          = eduroam@uxx.ac.th
 
 ถ้าต้องการออกใบรับรองเองโดยไม่ใช้สคริปต์ ให้แก้สามไฟล์ข้างบนให้ครบ สร้างรหัสกุญแจด้วย `openssl rand -hex 12` แล้วจึงรัน
 
-```
+```norun
 cd /etc/freeradius/3.0/certs
 bash bootstrap
 ```
@@ -1317,57 +1317,57 @@ cd /etc/freeradius/3.0
 nano sites-available/eduroam-inner-tunnel
 --------
 authorize {
-```
+	...
+	group {
+		#
+		#  Read the 'users-eduroam' file.
+		files-eduroam {
+			# return if match
+			ok = return
+			updated = return
+		}
 
-```
-...
-group {
-#  Read the 'users-eduroam' file
-files-eduroam {
-# return if match
-ok = return
-updated = return
-}
-#
-# for LDAP
-     ldap-eduroam {
-            	# return if match
-ok = return
-updated = return
-}
-# for MySQL
-#sql-eduroam {
-#	# return if match
-#	ok = return
-#	updated = return
-#}
-...
-}
+		#
+		#  for MySQL or sql module.
+		#sql-eduroam {
+		#	# return if match
+		#	ok = return
+		#	updated = return
+		#}
+
+		#
+		#  for LDAP module.
+		ldap-eduroam {
+			# return if match
+			ok = return
+			updated = return
+		}
+
+		#
+		# return reject if not match any modules.
+		notfound = reject
+	}
 	...
 }
 
 authenticate {
+	#
+	#  PAP authentication.
+	Auth-Type PAP {
+		pap
+	}
 
-    # PAP Authentication
-    Auth-Type PAP {
-         pap
-    }
-...
- 	#
-	# MSCHAP Authentication
-Auth-Type MS-CHAP {
-mschap
+	#
+	#  MSCHAP authentication.
+	Auth-Type MS-CHAP {
+		mschap
+	}
+
+	#
+	#  Allow EAP authentication.
+	eap-eduroam
+	...
 }
-```
-
-```
-# Allow EAP authentication.
-eap-eduroam
-```
-
-```
-}
-...
 ```
 
 > **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1
@@ -1579,51 +1579,56 @@ nano sites-available/eduroam-inner-tunnel
 --------
 authorize {
 	...
-    group {
-        #  Read the 'users-eduroam' file
-        files-eduroam {
-            # return if match
-            ok = return
-            updated = return
-        }
-        #
-        # for LDAP
-        #ldap-eduroam {
-        #   # return if match
-        #   ok = return
-        #   updated = return
-        #}
-        # for MySQL
-        sql-eduroam {
-             # return if match
-    	    ok = return
-             updated = return
-        }
-	    ...
-    }
-    ...
+	group {
+		#
+		#  Read the 'users-eduroam' file.
+		files-eduroam {
+			# return if match
+			ok = return
+			updated = return
+		}
+
+		#
+		#  for MySQL or sql module.
+		sql-eduroam {
+			# return if match
+			ok = return
+			updated = return
+		}
+
+		#
+		#  for LDAP module.
+		#ldap-eduroam {
+		#	# return if match
+		#	ok = return
+		#	updated = return
+		#}
+
+		#
+		# return reject if not match any modules.
+		notfound = reject
+	}
+	...
 }
 
 authenticate {
+	#
+	#  PAP authentication.
+	Auth-Type PAP {
+		pap
+	}
 
-    # PAP Authentication
-    Auth-Type PAP {
-         pap
-    }
-    ...
-    # MSCHAP Authentication
-    Auth-Type MS-CHAP {
-         mschap
-    }
-```
+	#
+	#  MSCHAP authentication.
+	Auth-Type MS-CHAP {
+		mschap
+	}
 
-```
-    eap-eduroam
-```
-
-```
+	#
+	#  Allow EAP authentication.
+	eap-eduroam
+	...
 }
-...
 ```
 
 > **กรณีมีหลายเครื่อง** ไฟล์ในหัวข้อนี้ต้องเหมือนกันทุกเครื่องของ realm ดูหัวข้อ 8.1

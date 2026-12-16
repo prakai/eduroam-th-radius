@@ -1,0 +1,37 @@
+# -*- text -*-
+#
+#  Account cache for eduroam-inner-tunnel.
+#
+#  A PEAP login asks the inner tunnel about the same user twice. This module
+#  keeps the first answer for a few seconds, so that the database or the LDAP
+#  server is searched once.
+#
+#  Nothing here needs to be changed. In particular:
+#
+#  driver  An entry holds the password of the user. rlm_cache_rbtree keeps it
+#          in the memory of this process. Never use memcached or redis, which
+#          would send it out of the process.
+#  key     User-Name as the device sent it. The first call in
+#          eduroam-inner-tunnel is made before "suffix", so it cannot use
+#          Stripped-User-Name.
+#  ttl     In seconds, 10 is the least the module accepts. A new password, or an
+#          account that is suspended, takes effect when the entry expires.
+#
+#  eduroam-inner-tunnel stores an account only when it has a password of one
+#  of the kinds below and is not set to  Auth-Type := Reject. An entry without
+#  these would refuse a good user, or accept a suspended one.
+#
+cache cache-eduroam {
+	driver = "rlm_cache_rbtree"
+	key = "%{User-Name}"
+	ttl = 10
+
+	update {
+		&control:Cleartext-Password := &control:Cleartext-Password
+		&control:NT-Password := &control:NT-Password
+		&control:Password-With-Header += &control:Password-With-Header[*]
+
+		#  VLAN, Class and whatever else the account source returns.
+		&reply: += &reply:
+	}
+}

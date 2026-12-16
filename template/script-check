@@ -549,6 +549,7 @@ def check_enabled(cd, site):
         + ["eduroam-status"] * bool(site.get("STATUS_SECRET")),
         "mods": ["eap-eduroam"]
         + ["files-eduroam"] * called("files-eduroam")
+        + ["cache-eduroam"] * called("cache-eduroam")
         + ["ldap-eduroam"] * (site.get("BACKEND") == "ldap" or called("ldap-eduroam"))
         + ["sql-eduroam"] * (site.get("BACKEND") == "sql" or called("sql-eduroam")
                              or site.get("ACCESS_LOG") == "mysql"),

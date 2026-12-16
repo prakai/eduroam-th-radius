@@ -1,6 +1,6 @@
 # ชุดคอนฟิกต้นแบบ freeradius 3 สำหรับ eduroam บน Debian
 
-รุ่น `2026-12-16a` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
+รุ่น `2026-12-16b` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
 
 ---
 
@@ -174,7 +174,7 @@ secret ตรงกับที่ออกให้หรือไม่ โด
 | `eduroam-access.conf` | template (ตัวสร้างเขียนทั้งไฟล์) | ทับ แล้วรัน `./script-generate` ซ้ำ |
 | `mods-config/sql/main/mysql/queries-eduroam.conf` | template (ตัวสร้างเขียนเฉพาะบล็อก `post-auth` เมื่อ `ACCESS_LOG=mysql`) | ทับ แล้วรัน `./script-generate` ซ้ำ |
 | `mods-available/eap-eduroam` | template | ทับ |
-| `mods-available/files-eduroam`, `ldap-eduroam`, `sql-eduroam` | template | ทับ |
+| `mods-available/cache-eduroam`, `files-eduroam`, `ldap-eduroam`, `sql-eduroam` | template | ทับ |
 | `script-fix-permissions` | template | ทับ |
 | `VERSION` | template | ทับ |
 | `script-generate` | template | ทับ |
@@ -340,6 +340,9 @@ realm จึงต้องกรอกตรงกัน **5 จุดในไ
 31. **ลำดับการค้นบัญชีเปลี่ยนเป็น files, sql, ldap** เดิมค้น LDAP ก่อน SQL มีผลเฉพาะสถาบันที่เปิดทั้งสองแหล่ง
 32. **ค่าของ LDAP หรือ SQL ที่กรอกไม่ครบทำให้ตัวสร้างหยุด** ไม่ว่า `BACKEND` เป็นค่าใด
     ให้กรอกให้ครบ หรือลบค่าที่กรอกไว้ถ้ายังไม่ใช้แหล่งนั้น ค่าตั้งต้นของ `SQL_SERVER` และ `SQL_DB` ไม่นับ
+33. **ค้นบัญชีครั้งเดียวต่อการล็อกอิน** เดิม PEAP ค้นสองครั้ง โมดูลใหม่ `cache-eduroam` เก็บผลไว้ในหน่วยความจำ 10 วินาที
+    จึงอาจใช้เวลาถึง 10 วินาทีกว่าการเปลี่ยนรหัสผ่านหรือการระงับบัญชีจะมีผล บัญชีที่ตั้ง `Auth-Type := Reject` ไว้จะไม่ถูกเก็บ
+    **หลังแตกชุดใหม่ต้องรัน `./script-generate` ก่อนเริ่มบริการ** เพราะไซต์ inner tunnel เรียกโมดูลนี้ ถ้าไม่มีลิงก์ใน `mods-enabled` FreeRADIUS จะไม่เริ่มทำงาน
 
 ---
 

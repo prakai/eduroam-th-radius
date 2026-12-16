@@ -72,7 +72,7 @@ ALIGN_BODY = WD_ALIGN_PARAGRAPH.THAI_JUSTIFY
 SIZE_TH = Pt(16)
 SIZE_MONO = Pt(11)
 HEAD_SIZE = {1: Pt(22), 2: Pt(19), 3: Pt(16)}
-VERSION = "2026-12-16a"
+VERSION = "2026-12-16b"
 
 # ไฟล์ต้นทางรับจากบรรทัดคำสั่งได้ ไม่ส่งมาก็ใช้ manual.md เหมือนเดิม
 #   python3 build-docx.py
@@ -451,12 +451,18 @@ for lvl in (2, 3):
     tf.tab_stops.add_tab_stop(Cm(17.0), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
 
 FENCE = chr(96) * 3
+# รั้วเปิดแบบ ```norun คือบล็อกที่ไม่ต้องการให้ผู้ใช้รัน แสดงเป็นตัวเอียงทั้งบล็อก
+FENCE_NORUN = FENCE + "norun"
 SEPARATOR = re.compile(r"^-{4,}$")
+
+
+def is_fence(s):
+    return s == FENCE or s == FENCE_NORUN
 
 # หัวข้อระดับ 1 บนสุดและหัวข้อระดับ 2 ที่ไม่มีเลขซึ่งตามมา คือชื่อเรื่องและชื่อรองของหน้าปก
 heads, fenced = [], False
 for l in lines:
-    if l.strip() == FENCE:
+    if is_fence(l.strip()):
         fenced = not fenced
     elif not fenced and l.strip().startswith("#"):
         t = l.strip()
@@ -484,10 +490,11 @@ while i < len(lines):
     l = lines[i]
     st_l = l.strip()
 
-    if st_l == FENCE:
+    if is_fence(st_l):
+        norun = st_l == FENCE_NORUN
         i += 1
         buf = []
-        while i < len(lines) and lines[i].strip() != FENCE:
+        while i < len(lines) and not is_fence(lines[i].strip()):
             # แปลงแท็บเป็นช่องว่างทีละ 4 คอลัมน์ เพื่อให้การเยื้องของโค้ด
             # เท่ากันเสมอใน Word ไม่ขึ้นกับระยะ tab stop ที่ผู้อ่านตั้งไว้
             buf.append(lines[i].rstrip().expandtabs(4))
@@ -496,8 +503,9 @@ while i < len(lines):
         code_count += 1
         # บรรทัดเส้นคั่นเป็นจุดแบ่งระหว่างคำสั่งที่ให้รันกับผลลัพธ์หรือเนื้อไฟล์
         # ส่วนที่อยู่หลังเส้นคั่นไม่ใช่สิ่งที่ผู้ใช้ต้องพิมพ์ จึงแสดงเป็นตัวเอียง
-        shown = next((n for n, cl in enumerate(buf) if SEPARATOR.match(cl.strip())),
-                     len(buf))
+        # บล็อก ```norun เอียงทั้งบล็อก ส่วนบล็อกปกติเอียงเฉพาะหลังเส้นคั่น
+        shown = 0 if norun else next(
+            (n for n, cl in enumerate(buf) if SEPARATOR.match(cl.strip())), len(buf))
         for n, cl in enumerate(buf):
             p = add_para(doc, cl if cl else " ", mono=True,
                          space_after=(6 if n == len(buf) - 1 else 0),
@@ -619,7 +627,7 @@ while i < len(lines):
     while i < len(lines):
         nxt = lines[i]
         t = nxt.strip()
-        if (not t or t == FENCE or t.startswith("#") or t.startswith("|")
+        if (not t or is_fence(t) or t.startswith("#") or t.startswith("|")
                 or t.startswith(">")
                 or re.match(r"^!\[", t)
                 or re.match(r"^(\s*)([-*+]|\d+[.)])\s", nxt)

@@ -166,6 +166,7 @@ def add_note(doc, paras, warn=False):
     ทำเป็นตารางช่องเดียว เพราะเป็นวิธีที่ Word แสดงกรอบพร้อมพื้นหลัง
     ได้ตรงกันทุกรุ่น"""
     t = doc.add_table(rows=1, cols=1)
+    t.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))     # กรอบไม่ขาดกลางหน้า
     c = t.rows[0].cells[0]
     _box(c, WARN_LINE if warn else NOTE_LINE)       # tcBorders ต้องมาก่อน shd ตาม schema
     _shade(c, WARN_FILL if warn else NOTE_FILL)

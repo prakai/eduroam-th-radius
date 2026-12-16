@@ -355,7 +355,7 @@ eduroam configuration generator <version>
       skip    sites-enabled/eduroam-status           no STATUS_SECRET
       link    mods-enabled/eap-eduroam               EAP, certificate
       link    mods-enabled/files-eduroam             accounts in a file
-      link    mods-enabled/cache-eduroam             one account lookup per login
+      link    mods-enabled/cache-eduroam             account cache
       => SUCCESS       5 linked, 2 unlinked
 
 [6/7] Creating certificates

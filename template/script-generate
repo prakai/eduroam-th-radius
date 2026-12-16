@@ -1434,7 +1434,7 @@ def main():
              backend == "files" or tunnel_calls(tunnel_text, "files-eduroam"),
              "accounts in a file"),
             ("mods", "cache-eduroam", tunnel_calls(tunnel_text, "cache-eduroam"),
-             "one account lookup per login"),
+             "account cache"),
             ("mods", "ldap-eduroam", uses_ldap, "accounts in LDAP"),
             ("mods", "sql-eduroam", uses_sql,
              "database, for accounts" if not access_log else

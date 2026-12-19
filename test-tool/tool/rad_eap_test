@@ -49,8 +49,11 @@ DEBUG=1
 #default timeout
 TIMEOUT=5
 
-#default mac address
-MAC="70:6f:6c:69:73:68"
+#default mac address: the first interface other than lo, else the old fixed value
+MAC=$(cat /sys/class/net/$(ls /sys/class/net | grep -vx lo | head -n 1)/address 2>/dev/null)
+if [ -z "$MAC" ]; then
+  MAC="70:6f:6c:69:73:68"
+fi
 
 # default connection info
 CONN_INFO="rad_eap_test + eapol_test"

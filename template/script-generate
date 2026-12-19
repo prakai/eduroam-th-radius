@@ -119,9 +119,9 @@ ACCESS_MYSQL = """\
 #  Included twice from sites-available/eduroam: in post-auth, and in
 #  Post-Auth-Type REJECT, because a reject does not run the main body.
 #
-#    roam-out   from upstream     + our realm      our staff visiting elsewhere
+#    roaming    from upstream     + our realm      our staff visiting elsewhere
 #    local      from our own NAS  + our realm      our staff on our own network
-#    roam-in    from our own NAS  + another realm  a guest on our network
+#    visitor    from our own NAS  + another realm  a guest on our network
 #
 #  Upstream is the NRO, or the main realm server when ROLE=sub. A request from
 #  upstream for a realm that is not ours is refused by the loop guard and is
@@ -151,7 +151,7 @@ else {
 if (&Access-Log-Realm =~ /^([a-z0-9-]+\\.)*@REALM_RE@$/) {
 	if (@UPSTREAM@) {
 		update request {
-			&Access-Log-Direction := "roam-out"
+			&Access-Log-Direction := "roaming"
 		}
 	}
 	else {
@@ -162,7 +162,7 @@ if (&Access-Log-Realm =~ /^([a-z0-9-]+\\.)*@REALM_RE@$/) {
 }
 elsif (!(@UPSTREAM@)) {
 	update request {
-		&Access-Log-Direction := "roam-in"
+		&Access-Log-Direction := "visitor"
 	}
 }
 

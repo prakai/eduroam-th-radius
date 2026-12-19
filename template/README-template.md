@@ -1,6 +1,6 @@
 # ชุดคอนฟิกต้นแบบ freeradius 3 สำหรับ eduroam บน Debian
 
-รุ่น `2026-12-19` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
+รุ่น `2026-12-19b` (ดูไฟล์ `VERSION`) · เป้าหมาย Debian 13 / freeradius 3.2
 
 ---
 

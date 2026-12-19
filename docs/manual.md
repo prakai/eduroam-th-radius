@@ -173,7 +173,7 @@ apt install eapoltest -y
 
 cd /etc/freeradius/3.0
 
-VER=2026-12-19
+VER=2026-12-19b
 wget https://github.com/prakai/eduroam-th-radius/releases/download/$VER/$VER-freeradius-test-tool.tar.gz
 
 tar vxfz $VER-freeradius-test-tool.tar.gz
@@ -188,15 +188,15 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 ```
 cd /etc/freeradius/3.0
 
-VER=2026-12-19
+VER=2026-12-19b
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
 
 sha256sum -c SHA256SUMS
 --------
-2026-12-19-freeradius-3-debian-eduroam.tar.gz: OK
-2026-12-19-freeradius-test-tool.tar.gz: OK
+2026-12-19b-freeradius-3-debian-eduroam.tar.gz: OK
+2026-12-19b-freeradius-test-tool.tar.gz: OK
 ```
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่
@@ -524,7 +524,7 @@ $INCLUDE clients-eduroam.conf
 
 สองบรรทัด `$INCLUDE` คือสิ่งที่ทำให้ freeradius อ่านไฟล์คุณสมบัติของ eduroam ถ้าขาดไป เดมอนจะเริ่มทำงานได้ตามปกติและ `freeradius -XC` ก็ผ่าน แต่จะไม่รู้จัก realm และไม่รู้จักไคลเอนต์ของ eduroam เลย
 
-`suppress_secrets` ทำให้ `freeradius -X` ไม่แสดงรหัสผ่านของผู้ใช้ โดยต้องใช้คู่กับสามบรรทัดที่สคริปต์เพิ่มท้ายไฟล์ `dictionary` ดังนี้
+`suppress_secrets` ทำให้ `freeradius -X` ไม่แสดงรหัสผ่านของผู้ใช้ โดยต้องใช้คู่กับสามบรรทัดแรกที่สคริปต์เพิ่มท้ายไฟล์ `dictionary` ส่วนบรรทัดสุดท้ายโหลดแอตทริบิวต์ที่นโยบายของชุดคอนฟิกประกาศไว้ในไฟล์ `dictionary-eduroam` ดังนี้
 
 ```
 nano dictionary
@@ -532,7 +532,11 @@ nano dictionary
 ATTRIBUTE  NT-Password           1058  octets  secret
 ATTRIBUTE  Cleartext-Password    1100  string  secret
 ATTRIBUTE  Password-With-Header  1101  string  secret
+
+$INCLUDE dictionary-eduroam
 ```
+
+ถ้าขาดบรรทัด `$INCLUDE dictionary-eduroam` freeradius จะไม่เริ่มทำงาน เพราะนโยบายอ้างแอตทริบิวต์ที่ไม่รู้จัก ผู้ที่กรอกคอนฟิกเองโดยไม่ใช้สคริปต์ต้องเพิ่มบรรทัดนี้เอง
 
 สคริปต์แก้เฉพาะบรรทัดเหล่านี้ ไม่ได้นำไฟล์จากที่อื่นมาทับ เพราะ `radiusd.conf` ของ freeradius 3.2 มีส่วน security ที่ป้องกันช่องโหว่ Blast-RADIUS ซึ่งต้องคงไว้
 
@@ -2323,7 +2327,7 @@ apt install freeradius-mysql mariadb-client -y
 CREATE TABLE eduroam_access (
   id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   access_time     DATETIME     NOT NULL,
-  direction       ENUM('local','roam-out','roam-in')     NOT NULL,
+  direction       ENUM('local','roaming','visitor')      NOT NULL,
   result          ENUM('Access-Accept','Access-Reject')  NOT NULL,
   outer_user      VARCHAR(253) NOT NULL DEFAULT '',
   inner_user      VARCHAR(253) NOT NULL DEFAULT '',
@@ -2352,16 +2356,16 @@ GRANT SELECT, INSERT ON radius.eduroam_access TO 'radius'@'127.0.0.1';
 | ค่า | หมายความว่า |
 |---|---|
 | local | บุคลากรของสถาบันใช้งานเครือข่ายของสถาบันเอง |
-| roam-out | บุคลากรของสถาบันไปใช้งานที่สถาบันอื่น |
-| roam-in | ผู้มาเยือนจากสถาบันอื่นเข้ามาใช้งานเครือข่ายของสถาบัน |
+| roaming | บุคลากรของสถาบันไปใช้งานที่สถาบันอื่น |
+| visitor | ผู้มาเยือนจากสถาบันอื่นเข้ามาใช้งานเครือข่ายของสถาบัน |
 
-ช่อง `operator_name` คือรหัสของสถาบันที่บุคลากรไปใช้งาน ใช้กับแถวประเภท `roam-out` ส่วนช่อง `realm` คือสถาบันต้นทางของผู้มาเยือน ใช้กับแถวประเภท `roam-in`
+ช่อง `operator_name` คือรหัสของสถาบันที่บุคลากรไปใช้งาน ใช้กับแถวประเภท `roaming` ส่วนช่อง `realm` คือสถาบันต้นทางของผู้มาเยือน ใช้กับแถวประเภท `visitor`
 
-ช่อง `outer_user` คือชื่อชั้นนอกซึ่งมักเป็นชื่อนิรนาม ส่วน `inner_user` คือชื่อจริงที่ใช้ยืนยันตัวตน มีค่าเมื่อ RADIUS Server เครื่องนี้เป็นผู้ตรวจรหัสผ่านเอง จึงว่างเสมอในแถวประเภท `roam-in` และอาจว่างเมื่อส่งต่อไปตรวจที่ Microsoft NPS หรือเซิร์ฟเวอร์ของ Sub-Realm
+ช่อง `outer_user` คือชื่อชั้นนอกซึ่งมักเป็นชื่อนิรนาม ส่วน `inner_user` คือชื่อจริงที่ใช้ยืนยันตัวตน มีค่าเมื่อ RADIUS Server เครื่องนี้เป็นผู้ตรวจรหัสผ่านเอง จึงว่างเสมอในแถวประเภท `visitor` และอาจว่างเมื่อส่งต่อไปตรวจที่ Microsoft NPS หรือเซิร์ฟเวอร์ของ Sub-Realm
 
 ถ้าเปิดใช้ `persist_dir` ในส่วน cache ของ `mods-available/eap-eduroam` (ค่าปริยายไม่เปิด) การเชื่อมต่อซ้ำของอุปกรณ์เดิมจะไม่ตรวจรหัสผ่านใหม่ แถวของการเชื่อมต่อซ้ำจึงไม่มี `inner_user` และสถิติรายคนจะต่ำกว่าจริง
 
-ชื่อผู้ใช้ที่ไม่มี realm หรือพิมพ์ realm ผิดจากเครือข่ายของสถาบัน จะถูกบันทึกเป็น `roam-in` ที่ผลเป็น Access-Reject เพราะระบุสถาบันไม่ได้
+ชื่อผู้ใช้ที่ไม่มี realm หรือพิมพ์ realm ผิดจากเครือข่ายของสถาบัน จะถูกบันทึกเป็น `visitor` ที่ผลเป็น Access-Reject เพราะระบุสถาบันไม่ได้
 
 #### 8.2.2 กรอกค่าใน site.conf
 
@@ -2416,14 +2420,14 @@ mysql radius -e "SELECT access_time, direction, result, \
 -- our staff visiting other institutions, by institution visited
 SELECT operator_name, COUNT(*) AS attempts, COUNT(DISTINCT inner_user) AS users
 FROM eduroam_access
-WHERE direction = 'roam-out' AND result = 'Access-Accept'
+WHERE direction = 'roaming' AND result = 'Access-Accept'
   AND access_time >= '2026-12-01' AND access_time < '2027-01-01'
 GROUP BY operator_name ORDER BY attempts DESC;
 
 -- guests on our network, by home institution
 SELECT realm, COUNT(*) AS attempts, COUNT(DISTINCT calling_station) AS devices
 FROM eduroam_access
-WHERE direction = 'roam-in' AND result = 'Access-Accept'
+WHERE direction = 'visitor' AND result = 'Access-Accept'
   AND access_time >= '2026-12-01' AND access_time < '2027-01-01'
 GROUP BY realm ORDER BY attempts DESC;
 
@@ -2440,7 +2444,7 @@ GROUP BY inner_user ORDER BY attempts DESC;
 ```
 SELECT inner_user, calling_station, COUNT(*) AS failures
 FROM eduroam_access
-WHERE result = 'Access-Reject' AND direction <> 'roam-in'
+WHERE result = 'Access-Reject' AND direction <> 'visitor'
   AND access_time >= '2026-12-01'
 GROUP BY inner_user, calling_station
 HAVING failures >= 10 ORDER BY failures DESC;
@@ -2461,6 +2465,34 @@ DELETE FROM eduroam_access WHERE access_time < NOW() - INTERVAL 3 YEAR;
 #### 8.2.7 ปิดการเก็บ
 
 ตั้ง `ACCESS_LOG=none` ใน `site.conf` แล้วรันสคริปต์ซ้ำ ถ้าไม่ได้ใช้บัญชีผู้ใช้จาก MySQL ให้ปิดโมดูลด้วย `rm mods-enabled/sql-eduroam` แล้วรีสตาร์ตบริการ ข้อมูลเดิมในตารางยังอยู่ ถ้าต้องการลบตารางด้วยให้ `DROP TABLE eduroam_access` เอง สคริปต์ไม่แตะฐานข้อมูล
+
+#### 8.2.8 อัปเกรดตารางที่สร้างด้วยรุ่นก่อน 2026-12-19b
+
+ตั้งแต่รุ่น 2026-12-19b ค่าในช่อง `direction` เปลี่ยนจาก `roam-out` เป็น `roaming` และจาก `roam-in` เป็น `visitor` ส่วน `local` คงเดิม สถาบันที่สร้างตารางด้วยรุ่นก่อนหน้าต้องปรับตารางตามสามขั้นนี้ ใช้บัญชีผู้ดูแลฐานข้อมูล และถ้าใช้ฐานข้อมูลแบบ replication ให้รันที่เครื่องเดียว
+
+ขั้นที่หนึ่ง ก่อนอัปเกรดชุดคอนฟิก ให้ขยายช่องให้รับทั้งค่าเก่าและค่าใหม่
+
+```
+ALTER TABLE eduroam_access
+  MODIFY direction ENUM('local','roam-out','roam-in','roaming','visitor') NOT NULL;
+```
+
+ขั้นที่สอง อัปเกรดชุดคอนฟิกตามหัวข้อ 9.12 ให้ครบทุกเครื่อง แล้วแปลงแถวเก่า คำสั่งนี้รันซ้ำได้
+
+```
+UPDATE eduroam_access SET direction = 'roaming' WHERE direction = 'roam-out';
+UPDATE eduroam_access SET direction = 'visitor' WHERE direction = 'roam-in';
+SELECT direction, COUNT(*) FROM eduroam_access GROUP BY direction;
+```
+
+ขั้นที่สาม เมื่อผลของคำสั่งสุดท้ายไม่มี `roam-out` และ `roam-in` เหลือแล้ว ให้หดช่องกลับเหลือสามค่า
+
+```
+ALTER TABLE eduroam_access
+  MODIFY direction ENUM('local','roaming','visitor') NOT NULL;
+```
+
+>! **ห้ามทำขั้นที่สามก่อนอัปเกรดชุดคอนฟิกครบทุกเครื่อง** เครื่องที่ยังเป็นรุ่นเก่าจะบันทึกค่าเก่าซึ่งตารางไม่รับแล้ว และเพราะชุดคอนฟิกตั้งให้การยืนยันตัวตนไม่ล้มเมื่อฐานข้อมูลมีปัญหา ผู้ใช้จึงยังเข้าใช้งานได้ตามปกติ แต่แถวนั้นหายไปโดยไม่มีอะไรเตือน นอกจากข้อความใน `radius.log`
 
 ### 8.3 การรับเครื่องให้บริการย่อย (Sub-Realm) ของสถาบัน
 หัวข้อนี้ว่าด้วยการตั้งค่า **ฝั่ง realm หลัก** เพื่อรับคำขอจากเครื่องให้บริการย่อยของสถาบัน เช่นคณะหรือหน่วยงานที่มี RADIUS server ของตัวเองและมี realm ย่อยเป็นของตัวเอง
@@ -3044,13 +3076,15 @@ freeradius -XC
 ./script-check
 ```
 
->! **ก่อนรันสคริปต์หลังแตกชุดใหม่ ให้ตรวจสามเรื่องนี้**
+>! **ก่อนรันสคริปต์หลังแตกชุดใหม่ ให้ตรวจสี่เรื่องนี้**
 >!
 >! **หนึ่ง** ตรวจว่า `BACKEND` ใน `site.conf` มีครบทุกแหล่งที่สถาบันใช้อยู่ คั่นด้วยจุลภาคตามหัวข้อ 8.4 **เครื่องที่เคยเปิดบล็อกในไฟล์ inner tunnel ด้วยมือไว้ต้องตรวจข้อนี้ก่อนเสมอ** เพราะตั้งแต่รุ่น 2026-12-16d สคริปต์ปิดบล็อกของแหล่งที่ไม่ได้อยู่ใน `BACKEND` ให้ ถ้าไม่ใส่ไว้ ผู้ใช้ที่อยู่ในแหล่งนั้นจะยืนยันตัวตนไม่ได้ทันทีที่รันสคริปต์
 >!
 >! **สอง** เครื่องที่เปิดใช้ไซต์ `eduroam-status` ไว้ ต้องกรอก `STATUS_SECRET` ใน `site.conf` ก่อนรันสคริปต์
 >!
 >! **สาม** ตั้งแต่รุ่น 2026-12-16a เป็นต้นไป สถาบันที่เปิดทั้ง LDAP และ MySQL จะค้น MySQL ก่อน LDAP ซึ่งสลับจากลำดับเดิม ผู้ใช้ที่มีบัญชีอยู่ทั้งสองแหล่งต้องใช้รหัสผ่านของ MySQL และจะได้ค่าตอบกลับจาก MySQL แทน ถ้ารหัสผ่านสองแหล่งไม่ตรงกัน รหัสผ่านเดิมจาก LDAP จะถูกปฏิเสธ
+>!
+>! **สี่** เครื่องที่เก็บบันทึกการเข้าใช้งานลงฐานข้อมูล (`ACCESS_LOG=sql`) และอัปเกรดจากรุ่นก่อน 2026-12-19b ต้องขยายตาราง `eduroam_access` ตามขั้นที่หนึ่งของหัวข้อ 8.2.8 ก่อนรันสคริปต์ ไม่เช่นนั้นแถวที่บันทึกด้วยค่าใหม่จะหายเงียบ
 
 การอัปเกรดทับต้นฉบับของชุดคอนฟิก แต่ไม่ทับไฟล์ของสถาบันสี่ไฟล์ คือ `site.conf` · `proxy-local.conf` · `clients-local.conf` และ `mods-config/files-eduroam/authorize` จึงไม่ต้องกรอกค่าใหม่และรายการที่เพิ่มไว้เองไม่หาย
 

@@ -173,7 +173,7 @@ apt install eapoltest -y
 
 cd /etc/freeradius/3.0
 
-VER=2026-12-16f
+VER=2026-12-19
 wget https://github.com/prakai/eduroam-th-radius/releases/download/$VER/$VER-freeradius-test-tool.tar.gz
 
 tar vxfz $VER-freeradius-test-tool.tar.gz
@@ -188,15 +188,15 @@ tar vxfz $VER-freeradius-test-tool.tar.gz
 ```
 cd /etc/freeradius/3.0
 
-VER=2026-12-16f
+VER=2026-12-19
 BASE=https://github.com/prakai/eduroam-th-radius/releases/download/$VER
 wget $BASE/$VER-freeradius-3-debian-eduroam.tar.gz
 wget $BASE/SHA256SUMS -O SHA256SUMS
 
 sha256sum -c SHA256SUMS
 --------
-2026-12-16f-freeradius-3-debian-eduroam.tar.gz: OK
-2026-12-16f-freeradius-test-tool.tar.gz: OK
+2026-12-19-freeradius-3-debian-eduroam.tar.gz: OK
+2026-12-19-freeradius-test-tool.tar.gz: OK
 ```
 
 ผลต้องเป็น OK ทั้งสองไฟล์ ถ้าไม่ใช่ห้ามแตกไฟล์ ให้ดาวน์โหลดใหม่

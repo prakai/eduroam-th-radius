@@ -1,0 +1,29 @@
+#  Attributes used only inside this server's policies. Numbers 3000+ follow
+#  the examples in the dictionary file shipped with FreeRADIUS 3. Anything
+#  above 255 in this space cannot be encoded into a RADIUS packet, so these
+#  never leave the server even if one is put in a reply by mistake.
+#
+#  Declaring them by name means a clash is refused at startup instead of one
+#  policy silently overwriting another's Tmp-String.
+#
+#  Loaded by "$INCLUDE dictionary-eduroam" at the end of the file dictionary,
+#  which script-generate adds.
+#
+#  Allocated so far. Add to this list, never reuse a number.
+#    3000  User-Name-Checked        flag
+#    3001  Monitoring-Name-Checked  flag
+#    3002  Access-Log-Inner-User    value
+#    3003  Access-Log-Direction     value
+#    3004  Access-Log-Realm         value
+
+ATTRIBUTE	User-Name-Checked		3000	integer
+VALUE	User-Name-Checked		No	0
+VALUE	User-Name-Checked		Yes	1
+
+ATTRIBUTE	Monitoring-Name-Checked		3001	integer
+VALUE	Monitoring-Name-Checked		No	0
+VALUE	Monitoring-Name-Checked		Yes	1
+
+ATTRIBUTE	Access-Log-Inner-User		3002	string
+ATTRIBUTE	Access-Log-Direction		3003	string
+ATTRIBUTE	Access-Log-Realm		3004	string

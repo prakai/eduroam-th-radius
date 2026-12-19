@@ -100,23 +100,23 @@ authorize {
 
 	#
 	# Filtering for bad eduroam User-Name format
-	if (!&session-state:Tmp-String-0 || &session-state:Tmp-String-0 != "Validated") {
+	if (!&session-state:User-Name-Checked || &session-state:User-Name-Checked != Yes) {
 
 		$INCLUDE ${confdir}/eduroam-realm-checks.conf
 
 		update session-state {
-			&Tmp-String-0 = "Validated"
+			&User-Name-Checked := Yes
 		}
 	}
 
 	#
 	# eduroam Monitoring Check
-	if (!&session-state:Tmp-String-1 || &session-state:Tmp-String-1 != "Validated") {
+	if (!&session-state:Monitoring-Name-Checked || &session-state:Monitoring-Name-Checked != Yes) {
 
 		$INCLUDE ${confdir}/eduroam-mon-checks.conf
 
 		update session-state {
-			&Tmp-String-1 = "Validated"
+			&Monitoring-Name-Checked := Yes
 		}
 	}
 

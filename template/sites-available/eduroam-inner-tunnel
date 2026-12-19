@@ -196,7 +196,7 @@ post-auth {
 
 		update outer.session-state {
 			&Module-Failure-Message := &request:Module-Failure-Message
-			&Tmp-String-2 := &request:User-Name
+			&Access-Log-Inner-User := &request:User-Name
 		}
 	}
 
@@ -207,7 +207,7 @@ post-auth {
 	#
 	#  Inner user name for eduroam-access.conf, here and in REJECT above.
 	update outer.session-state {
-		&Tmp-String-2 := &request:User-Name
+		&Access-Log-Inner-User := &request:User-Name
 	}
 
 }

@@ -134,38 +134,39 @@ ACCESS_MYSQL = """\
 #  &Realm to "eduroam" for every guest by now, and it is not set at all when
 #  the realm checks refuse the request.
 #
-#  Tmp-String-3 and Tmp-String-4 of the request are reserved for this file.
+#  Access-Log-Direction and Access-Log-Realm are declared in dictionary-eduroam,
+#  so no other policy can reuse them without the server refusing to start.
 #
 if (&User-Name =~ /@([^@]+)$/) {
 	update request {
-		&Tmp-String-4 := "%{tolower:%{1}}"
+		&Access-Log-Realm := "%{tolower:%{1}}"
 	}
 }
 else {
 	update request {
-		&Tmp-String-4 := ""
+		&Access-Log-Realm := ""
 	}
 }
 
-if (&Tmp-String-4 =~ /^([a-z0-9-]+\\.)*@REALM_RE@$/) {
+if (&Access-Log-Realm =~ /^([a-z0-9-]+\\.)*@REALM_RE@$/) {
 	if (@UPSTREAM@) {
 		update request {
-			&Tmp-String-3 := "roam-out"
+			&Access-Log-Direction := "roam-out"
 		}
 	}
 	else {
 		update request {
-			&Tmp-String-3 := "local"
+			&Access-Log-Direction := "local"
 		}
 	}
 }
 elsif (!(@UPSTREAM@)) {
 	update request {
-		&Tmp-String-3 := "roam-in"
+		&Access-Log-Direction := "roam-in"
 	}
 }
 
-if (&Tmp-String-3) {
+if (&Access-Log-Direction) {
 	#  A database that is down must never refuse a user. "fail = 1" keeps
 	#  going and "ok" replaces the result. Without the "ok" the section would
 	#  still return fail and turn an accept into a reject. The row is lost and
@@ -184,19 +185,26 @@ post-auth {
 	#  Written by script-generate for ACCESS_LOG=sql.
 	#  Never add a password column here. With PAP it would hold the real
 	#  password of the user.
+	#  Operator-Name carries a one-byte namespace id (RFC 5580). "1" means the
+	#  rest is a realm, which is what eduroam uses, and it only confuses the
+	#  reports, so it is stripped here. '^1' strips that one byte and nothing
+	#  else: a value in another namespace (0, 2, 3) is stored whole on purpose,
+	#  so a misconfigured NAS stays visible instead of looking like a mangled
+	#  realm. LOWER keeps "KU.AC.TH" and "ku.ac.th" from becoming two rows in
+	#  the top-ten report, the same reason the realm column uses tolower.
 	query = "\\
 		INSERT INTO eduroam_access \\
 			(access_time, direction, result, outer_user, inner_user, \\
 			 realm, src_ip, operator_name, calling_station, called_station) \\
 		VALUES ( \\
 			'%S', \\
-			'%{Tmp-String-3}', \\
+			'%{Access-Log-Direction}', \\
 			'%{reply:Packet-Type}', \\
 			'%{User-Name}', \\
-			'%{session-state:Tmp-String-2}', \\
-			'%{Tmp-String-4}', \\
+			'%{session-state:Access-Log-Inner-User}', \\
+			'%{Access-Log-Realm}', \\
 			'%{%{Packet-Src-IP-Address}:-%{Packet-Src-IPv6-Address}}', \\
-			'%{Operator-Name}', \\
+			LOWER(REGEXP_REPLACE('%{Operator-Name}', '^1', '')), \\
 			'%{Calling-Station-Id}', \\
 			'%{Called-Station-Id}')"
 }"""
@@ -671,21 +679,32 @@ SECRET_ATTRIBUTES = (("NT-Password", "1058\toctets"),
                      ("Password-With-Header", "1101\tstring"))
 
 
+DICTIONARY_INCLUDE = "$INCLUDE dictionary-eduroam"
+
+
 def set_dictionary(path, dry_run):
-    """Mark the password attributes as secret in the local dictionary."""
+    """Mark the password attributes as secret in the local dictionary, and
+    load the attributes the eduroam policies declare (dictionary-eduroam)."""
     if not os.path.exists(path):
-        warn("%s not found, so freeradius -X shows passwords" % path)
+        warn("%s not found, so freeradius -X shows passwords and the eduroam "
+             "policies cannot load" % path)
         return "skip"
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
+    new = text
     lines = ["ATTRIBUTE\t%s\t%s\tsecret\n" % (name, kind)
              for name, kind in SECRET_ATTRIBUTES
              if not re.search(r"^[ \t]*ATTRIBUTE[ \t]+%s[ \t]" % name, text,
                               re.M | re.I)]
-    if not lines:
+    if lines:
+        new = (new.rstrip("\n") + "\n\n#  eduroam: hide these in freeradius -X, "
+               "see suppress_secrets in radiusd.conf\n" + "".join(lines))
+    if not re.search(r"^[ \t]*\$INCLUDE[ \t]+dictionary-eduroam[ \t]*$", text,
+                     re.M):
+        new = (new.rstrip("\n") + "\n\n#  eduroam: attributes of the eduroam "
+               "policies\n" + DICTIONARY_INCLUDE + "\n")
+    if new == text:
         return "same"
-    new = (text.rstrip("\n") + "\n\n#  eduroam: hide these in freeradius -X, see "
-           "suppress_secrets in radiusd.conf\n" + "".join(lines))
     return patch_file(path, new, text, dry_run)
 
 
@@ -1414,7 +1433,7 @@ def main():
     row(set_radiusd("radiusd.conf", dry_run), "radiusd.conf",
         "$INCLUDE, secrets")
     row(set_dictionary("dictionary", dry_run), "dictionary",
-        "password attributes")
+        "password attributes, $INCLUDE dictionary-eduroam")
 
     for dst, why in SITE_FILES:
         state = create_site_file(dst, v, dry_run)

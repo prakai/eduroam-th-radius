@@ -86,12 +86,14 @@ freeradius -XC
 
 ยังทำได้เหมือนเดิมทุกขั้น โดยคัดลอกไฟล์ `-main` หรือ `-sub` เป็นไฟล์ใช้งาน
 เพิ่มบรรทัด `$INCLUDE` ของ eduroam และตั้ง `suppress_secrets = yes` ใน `radiusd.conf` ทำลิงก์ของไซต์กับโมดูล
-เพิ่มสามบรรทัดต่อไปนี้ท้ายไฟล์ `dictionary` เพื่อไม่ให้ `freeradius -X` แสดงรหัสผ่าน
+เพิ่มบรรทัดต่อไปนี้ท้ายไฟล์ `dictionary` สามบรรทัดแรกไม่ให้ `freeradius -X` แสดงรหัสผ่าน
+บรรทัดสุดท้ายโหลดแอตทริบิวต์ที่นโยบายของชุดนี้ประกาศไว้ใน `dictionary-eduroam` ถ้าไม่มีบรรทัดนี้ freeradius จะไม่สตาร์ต
 
 ```
 ATTRIBUTE	NT-Password	1058	octets	secret
 ATTRIBUTE	Cleartext-Password	1100	string	secret
 ATTRIBUTE	Password-With-Header	1101	string	secret
+$INCLUDE dictionary-eduroam
 ```
 
 แล้วแก้ทุกจุดที่กำกับ `[SITE]` ตามคู่มือ ตัวสร้างไม่ได้บังคับให้ใช้
@@ -213,7 +215,7 @@ secret ตรงกับที่ออกให้หรือไม่ โด
 ไฟล์ของแพ็กเกจ Debian เอง เช่น `radiusd.conf`, `clients.conf`, `proxy.conf`
 และ `mods-available/*` ที่ไม่ลงท้ายด้วย `-eduroam` **ไม่ใช่ของชุดนี้**
 ตัวสร้างแก้เฉพาะ `radiusd.conf` (บรรทัด `$INCLUDE` สองบรรทัด และ `suppress_secrets`)
-กับ `dictionary` (สามบรรทัดท้ายไฟล์) ไม่แตะบรรทัดอื่น
+กับ `dictionary` (สามบรรทัดของรหัสผ่าน และ `$INCLUDE dictionary-eduroam` ท้ายไฟล์) ไม่แตะบรรทัดอื่น
 นอกนั้นแก้เท่าที่คู่มือสั่ง และห้ามแทนที่ด้วยไฟล์จากที่อื่น
 
 ---
